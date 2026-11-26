@@ -8,14 +8,21 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 - `pnpm dev`: dev server on http://localhost:5173 (`PORT` overrides)
 - `pnpm build`: type-check + production build into `dist/` (`BASE_PATH` sets a sub-path)
 - `pnpm typecheck`: `tsc --noEmit`
-- `pnpm test`: Playwright end-to-end tests (builds and serves on ports 4310/4311)
+- `pnpm test`: Playwright tests: `bundled` project always; `supabase` project when `.env.local`
+  sets `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` (ports 4310-4312)
+- `pnpm db:seed:generate`: regenerate `supabase/seed.sql` from `src/data.ts`
 
 ## Project structure
 
 - `src/main.tsx`: entry point; imports `polish.css` and `index.css`, mounts `App`
 - `src/App.tsx`: screen switcher + bottom navigation, driven by `src/router.ts` (hash routes)
 - `src/store.tsx`: all app state in one React context, persisted to `localStorage`
-- `src/data.ts`: seed outfits/items, `assetUrl()` / `photoUrl()` helpers
+- `src/data.ts`: bundled demo outfits/items (offline fallback and seed source), `replaceCatalog()`,
+  `assetUrl()` / `photoUrl()` helpers
+- `src/lib/supabase.ts`: Supabase client (null when env vars are unset)
+- `src/api/`: data layer; `catalog.ts` loads the catalog at startup (`src/main.tsx`),
+  `catalogMapping.ts` maps rows onto the existing `Outfit` / `Item` types
+- `supabase/migrations/`: schema + RLS (applied via the SQL Editor); `supabase/seed.sql` generated
 - `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`: domain logic
 - `src/pages/*`, `src/components/*`: screens and shared UI
 - `public/assets/`: bundled photos and icons (plain git files, not LFS)
@@ -32,3 +39,6 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 - Never hard-code `/assets/...`: use `assetUrl(file)` from `src/data.ts` (or
   `import.meta.env.BASE_URL`) so the app works under a sub-path.
 - Checkout, payments, orders and sales are simulated and must stay clearly labelled as such.
+- Never commit `.env.local` or any Supabase secret key / database password. Only the publishable
+  key may be used in `VITE_` variables. Every new table needs RLS enabled, explicit policies and
+  explicit grants (see the initial migration).

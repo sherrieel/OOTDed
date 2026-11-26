@@ -70,7 +70,11 @@ test("outfit, product and search screens work on database data", async ({ page }
 test("shows a retry screen when the database can't be reached", async ({ page }) => {
   await page.route(`${SUPABASE_URL}/**`, (route) => route.abort());
   await page.goto("/");
-  await expect(page.getByRole("alert")).toContainText("We couldn’t load the marketplace.");
+  await expect(page.getByRole("status")).toContainText("Loading looks…");
+  // supabase-js retries failed reads 3 times (1s, 2s, 4s backoff) before giving up.
+  await expect(page.getByRole("alert")).toContainText("We couldn’t load the marketplace.", {
+    timeout: 15_000,
+  });
 
   await page.unroute(`${SUPABASE_URL}/**`);
   await page.getByRole("button", { name: "Try again" }).click();
