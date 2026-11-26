@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { effectiveStatus } from "../data";
+import { catalogSource, effectiveStatus } from "../data";
 import { usd } from "../commerce";
 import { Header, Icon, ItemRow } from "../components/ui";
 import { fileToAvatar } from "../sell";
@@ -135,8 +135,10 @@ function Settings() {
       </label>
       <h2 className="form-h">Prototype data</h2>
       <p className="field-hint">
-        Everything lives in this browser only. Resetting clears your listings, saves, bag, orders
-        and sales, and restores the sample sale.
+        {catalogSource === "supabase"
+          ? "Looks for sale come from the OOTDed database. Your own listings, saves, bag, orders and sales still live in this browser only."
+          : "Everything lives in this browser only."}{" "}
+        Resetting clears your listings, saves, bag, orders and sales, and restores the sample sale.
       </p>
       <button
         type="button"

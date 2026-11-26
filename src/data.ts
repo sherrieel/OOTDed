@@ -844,11 +844,32 @@ export const occasions = [
 export const money = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
 export const outfitById = (id: string) => outfits.find((o) => o.id === id);
 
+/** Finds a piece and its look. Ids are opaque (seed ids like "sofia-1", UUIDs from the database). */
 export function itemById(id: string) {
-  const outfitId = id.split("-")[0];
-  const o = outfitById(outfitId);
-  const item = o?.items.find((i) => i.id === id);
-  return o && item ? { outfit: o, item } : undefined;
+  for (const outfit of outfits) {
+    const item = outfit.items.find((i) => i.id === id);
+    if (item) return { outfit, item };
+  }
+  return undefined;
+}
+
+/** Where the marketplace catalog came from: the Supabase database or the bundled demo data. */
+export let catalogSource: "supabase" | "bundled" = "bundled";
+
+/**
+ * Replaces the bundled demo looks with the catalog loaded from the database. The array is updated
+ * in place because the rest of the app imports it directly. Looks published from this browser
+ * (`mine`) are kept at the front until listings move to the database in Phase 3.
+ */
+export function replaceCatalog(list: Outfit[]) {
+  const mine = outfits.filter((o) => o.mine);
+  outfits.splice(
+    0,
+    outfits.length,
+    ...mine,
+    ...list.filter((o) => !mine.some((m) => m.id === o.id)),
+  );
+  catalogSource = "supabase";
 }
 
 export const effectiveStatus = (item: Item, purchased: Set<string>): Status =>
@@ -859,17 +880,6 @@ export const statusLabel: Record<Status, string> = {
   reserved: "Reserved",
   sold: "Sold",
 };
-
-/** Shipping is a flat $6.50 per seller, free once that seller's items total $75 or more. */
-export function shippingFor(items: Item[]) {
-  const bySeller = new Map<string, number>();
-  items.forEach((i) =>
-    bySeller.set(i.id.split("-")[0], (bySeller.get(i.id.split("-")[0]) ?? 0) + i.price),
-  );
-  let total = 0;
-  bySeller.forEach((sub) => (total += sub >= 75 ? 0 : 6.5));
-  return total;
-}
 
 /** Background styles that frame a close-up of an item from the outfit photo (4:5 container). */
 export function cropStyle(image: string, x: number, y: number, zoom: number) {
