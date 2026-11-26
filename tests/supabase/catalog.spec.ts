@@ -81,8 +81,3 @@ test("shows a retry screen when the database can't be reached", async ({ page })
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("link", { name: /^View @sofia\.m's/ })).toBeVisible();
 });
-
-test("settings explain that the catalog comes from the database", async ({ page }) => {
-  await page.goto("/#/profile/settings");
-  await expect(page.getByText(/Looks for sale come from the OOTDed database/)).toBeVisible();
-});

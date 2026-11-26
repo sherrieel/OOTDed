@@ -39,3 +39,16 @@
   display: inline;
   font-size: 13px;
 }
+.auth-confirm b {
+  font-family: "DM Sans:SemiBold", Arial, sans-serif;
+  font-weight: 600;
+  word-break: break-all;
+}
+.auth-confirm-hint {
+  margin: -6px 0 18px;
+}
+.auth-page .notice .text-btn {
+  margin-top: 4px;
+  color: var(--wine);
+  font-size: 12px;
+}

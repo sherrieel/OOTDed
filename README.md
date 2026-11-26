@@ -75,10 +75,14 @@ real database and real accounts, set up Supabase as described next.
 4. Open another new query, paste the whole of
    `supabase/migrations/20261127000000_auth_profiles.sql` and click **Run**. This creates each new
    user's profile automatically at sign-up and makes usernames permanent.
-5. **Turn off email confirmation** (for the class demo, so new accounts can log in straight
-   away): **Authentication → Sign In / Providers → Email**, switch off **Confirm email**, and
-   click **Save**. With it on, new users must click a link in a confirmation email before they
-   can log in, and the app tells them so.
+5. **Email confirmation** stays **on** (Supabase's default, under **Authentication → Sign In /
+   Providers → Email → Confirm email**): new users must click the link in a confirmation email
+   before they can log in. Tell Supabase where those links should send people back to, under
+   **Authentication → URL Configuration**:
+   - **Site URL**: `http://localhost:5173` while developing (later, the deployed site's URL).
+   - **Redirect URLs**: add `http://localhost:5173/**` (and later `https://<your-site>/**`).
+
+   Without this, confirmation links point at Supabase's default `http://localhost:3000`.
 6. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
 
    ```bash
@@ -98,11 +102,23 @@ that every visitor downloads, and what it can do is limited by the row-level sec
 the **secret** key (`sb_secret_...` / `service_role`) or the database password in a `VITE_`
 variable, in the repository or in chat.
 
+**Confirmation emails.** Supabase's built-in email service is meant for trying things out: it
+can only send to the email addresses of members of your Supabase organization, and only a few
+emails per hour. For classmates or testers to sign up with their own addresses, either add them
+to the organization (**Organization settings → Team**) or connect an email provider under
+**Authentication → Emails → SMTP Settings** (for example Resend, Postmark or SendGrid, which have
+free tiers). The app shows a clear message when an address can't be emailed or the hourly limit
+is reached.
+
 **Accounts.**
 
 - **Sign-up** asks for a username (3–30 lowercase letters, numbers, dots or underscores; shown as
   `@username` and permanent), an optional display name, an email and a password (8+ characters).
-  A database trigger creates the public profile and the private profile row.
+  A database trigger creates the public profile and the private profile row. The app then shows
+  **Check your inbox** (with **Resend email**). Opening the link on the same device logs the
+  person straight in; opening it on another device confirms the address and the app asks them
+  to log in. Expired or already-used links, and logging in before confirming (with a
+  **Resend confirmation email** button), each get their own explanation.
 - **Sessions** are kept in the browser and refreshed automatically, so you stay logged in across
   reloads until you choose **Profile → Settings → Log out**.
 - **Guests** can browse looks, open products, search and filter. **Sell**, **Saved**,
@@ -172,25 +188,32 @@ or `pnpm preview`. There are two groups:
   - anonymous visitors can read the catalog but cannot create, change or delete listings, change
     seller ratings, or read or write anyone's saves, moodboards or private details;
   - accounts, on a phone-sized screen: guests are asked to log in for selling, saving and the
-    profile; sign-up, staying logged in across reloads, log-out and log-in; clear messages for
-    invalid input, a taken username, an existing email and a wrong password; profile edits
-    saved to the account; two accounts on one device not seeing each other's saves;
+    profile; log-in, staying logged in across reloads, log-out; clear messages for invalid
+    input, a taken username, an existing email and a wrong password; profile edits saved to the
+    account; two accounts on one device not seeing each other's saves;
+  - sign-up with email confirmation: the "Check your inbox" screen and resending, the
+    confirmation link logging you in on the same device, links opened elsewhere or expired, and
+    logging in before confirming. These tests intercept the email-sending Auth requests in the
+    browser, so **no real accounts are created and no emails are sent**;
   - **two real accounts (A and B)**: each can read and change its own profile, private
     ship-from details, saved items, moodboards and listings, while every attempt by B to read or
     change A's data is refused or matches nothing, and A then confirms nothing changed. Nobody
     can change usernames, seller ratings or sales counts, or list under someone else's name.
 
-  The account tests need two test accounts. Add these to `.env.local` (any addresses you like;
-  the accounts are created on the first run and reused, and need email confirmation turned off):
+  The account tests need two **confirmed** test accounts, created once by hand (the tests never
+  sign up real accounts, since that would send email). In the dashboard, open **Authentication →
+  Users → Add user → Create new user** twice, enter each email and the shared password, and tick
+  **Auto Confirm User**. Create them after running the Phase 2 SQL, so the sign-up trigger gives
+  them profiles. Then add the same details to `.env.local`:
 
   ```text
   E2E_USER_A_EMAIL=ootded.e2e.a@example.com
   E2E_USER_B_EMAIL=ootded.e2e.b@example.com
-  E2E_PASSWORD=<a long random password>
+  E2E_PASSWORD=<the password you gave both accounts>
   ```
 
-  Each run also creates one brand-new account (`e2e_<random>`) to test sign-up. You can delete
-  old test accounts in **Authentication → Users**; their profiles are removed with them.
+  Without these settings the account tests are skipped. They change only the test accounts' own
+  profiles, and remove the rows they create.
 
 ## Deploying
 

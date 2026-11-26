@@ -17,7 +17,8 @@ export const supabase: SupabaseClient | null =
           // The app uses hash routes (#/outfit/...), so auth redirects must use ?code= (PKCE),
           // not the implicit flow's #access_token=... fragment.
           flowType: "pkce",
-          detectSessionInUrl: true,
+          // Confirmation links are handled in src/auth.tsx so failures get a clear message.
+          detectSessionInUrl: false,
         },
       })
     : null;

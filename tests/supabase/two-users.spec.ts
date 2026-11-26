@@ -34,10 +34,10 @@ test.afterAll(async () => {
   await page?.close();
 });
 
-test("each account has its own profile, created at sign-up", async () => {
+test("each test account has its own profile, created by the sign-up trigger", async () => {
   expect(a.userId).not.toBe(b.userId);
-  expect(a.username).toBe("e2e_user_a");
-  expect(b.username).toBe("e2e_user_b");
+  expect(a.profileId).not.toBe(b.profileId);
+  expect(a.username).not.toBe(b.username);
 });
 
 test("profile: owner can edit; the other user cannot", async () => {

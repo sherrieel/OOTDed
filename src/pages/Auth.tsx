@@ -44,7 +44,7 @@ function validate(mode: Mode, v: Record<Field, string>) {
  * opens that needs an account (then `gate` explains why, and the screen appears once they log in).
  */
 export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode; gate?: Gate }) {
-  const { mode: authMode, signIn, signUp } = useAuth();
+  const { mode: authMode, signIn, signUp, resendConfirmation, notice, clearNotice } = useAuth();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [values, setValues] = useState<Record<Field, string>>({
     email: "",
@@ -56,6 +56,13 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  /** Set after sign-up when the email address must be confirmed first. */
+  const [confirmFor, setConfirmFor] = useState<string | null>(null);
+  /** Log-in failed because the email isn't confirmed yet: offer to resend the link. */
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [resend, setResend] = useState<{ busy: boolean; ok?: boolean; text?: string }>({
+    busy: false,
+  });
   const why = GATE_COPY[gate ?? pendingGate() ?? "profile"];
   const showWhy = !!gate || !!pendingGate();
   const signup = mode === "signup";
@@ -65,9 +72,22 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
     if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }));
   };
 
+  async function sendAgain(email: string) {
+    setResend({ busy: true });
+    const error = await resendConfirmation(email);
+    setResend(
+      error
+        ? { busy: false, ok: false, text: error }
+        : { busy: false, ok: true, text: `We sent a new confirmation link to ${email}.` },
+    );
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    setUnconfirmed(false);
+    setResend({ busy: false });
+    clearNotice();
     const found = validate(mode, values);
     setErrors(found);
     if (Object.keys(found).length) {
@@ -75,16 +95,24 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
       return;
     }
     setBusy(true);
-    const error = signup
-      ? await signUp({
-          email: values.email,
-          password: values.password,
-          username: values.username,
-          displayName: values.displayName,
-        })
-      : await signIn(values.email, values.password);
-    setBusy(false);
-    if (error) setFormError(error);
+    if (signup) {
+      const result = await signUp({
+        email: values.email,
+        password: values.password,
+        username: values.username,
+        displayName: values.displayName,
+      });
+      setBusy(false);
+      if (result.status === "error") setFormError(result.message);
+      if (result.status === "confirm") setConfirmFor(result.email);
+    } else {
+      const failure = await signIn(values.email, values.password);
+      setBusy(false);
+      if (failure) {
+        setFormError(failure.message);
+        setUnconfirmed(!!failure.unconfirmed);
+      }
+    }
     // On success the auth state changes and the app moves on by itself.
   }
 
@@ -92,7 +120,59 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
     setMode(next);
     setErrors({});
     setFormError(null);
+    setUnconfirmed(false);
+    setConfirmFor(null);
+    setResend({ busy: false });
   }
+
+  const resendStatus = resend.text && (
+    <div className={`notice ${resend.ok ? "" : "error"}`} role={resend.ok ? "status" : "alert"}>
+      <strong>{resend.ok ? "Email sent" : "Couldn’t send the email"}</strong>
+      <p>{resend.text}</p>
+    </div>
+  );
+
+  if (confirmFor)
+    return (
+      <>
+        <Header title="Confirm your email" />
+        <main className="detail narrow auth-page">
+          <h1 className="page-title">Check your inbox</h1>
+          <div className="notice auth-confirm" role="status">
+            <strong>Confirm your email to finish signing up</strong>
+            <p>
+              We sent a confirmation link to <b>{confirmFor}</b>. Open it on this device to log in
+              automatically. If you open it somewhere else, come back here and log in.
+            </p>
+          </div>
+          <p className="field-hint auth-confirm-hint">
+            No email after a few minutes? Check your spam folder, or send it again. If you already
+            had an account with this address, log in instead.
+          </p>
+          {resendStatus}
+          <div className="form">
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={resend.busy}
+              onClick={() => void sendAgain(confirmFor)}
+            >
+              {resend.busy ? "Sending…" : "Resend email"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                switchMode("login");
+                setValues((v) => ({ ...v, email: confirmFor, password: "" }));
+              }}
+            >
+              Back to log in
+            </button>
+          </div>
+        </main>
+      </>
+    );
 
   const field = (
     k: Field,
@@ -100,8 +180,10 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
     props: InputHTMLAttributes<HTMLInputElement>,
     hint?: string,
   ) => (
-    <label className="field">
-      <span className="field-label">{label}</span>
+    <div className="field">
+      <label className="field-label" htmlFor={`auth-${k}`}>
+        {label}
+      </label>
       <input
         id={`auth-${k}`}
         name={k}
@@ -123,7 +205,7 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
           </span>
         )
       )}
-    </label>
+    </div>
   );
 
   return (
@@ -148,12 +230,32 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
           </div>
         ) : (
           <form className="form auth-form" noValidate onSubmit={submit}>
+            {notice && !formError && (
+              <div
+                className={`notice ${notice.tone === "error" ? "error" : ""}`}
+                role={notice.tone === "error" ? "alert" : "status"}
+              >
+                <strong>{notice.title}</strong>
+                <p>{notice.body}</p>
+              </div>
+            )}
             {formError && (
               <div className="notice error" role="alert">
                 <strong>{signup ? "Couldn’t create your account" : "Couldn’t log you in"}</strong>
                 <p>{formError}</p>
+                {unconfirmed && (
+                  <button
+                    type="button"
+                    className="text-btn left"
+                    disabled={resend.busy || !values.email}
+                    onClick={() => void sendAgain(values.email)}
+                  >
+                    {resend.busy ? "Sending…" : "Resend confirmation email"}
+                  </button>
+                )}
               </div>
             )}
+            {unconfirmed && resendStatus}
             {signup &&
               field(
                 "username",
