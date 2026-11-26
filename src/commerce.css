@@ -282,25 +282,6 @@
 .stats a {
   display: contents;
 }
-
-@media (min-width: 900px) {
-  .checkout-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 56px;
-    align-items: start;
-  }
-  .order-summary {
-    position: sticky;
-    top: 16px;
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: 2px;
-  }
-  .checkout-main {
-    max-width: 560px;
-  }
-}
 .order-link {
   display: flex;
   align-items: center;

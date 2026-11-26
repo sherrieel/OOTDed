@@ -52,3 +52,12 @@
   color: var(--wine);
   font-size: 12px;
 }
+.auth-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}

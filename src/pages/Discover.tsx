@@ -1,6 +1,6 @@
 import { effectiveStatus, occasions, outfits, photoUrl, type Outfit } from "../data";
 import { useStore } from "../store";
-import { Header, SaveButton } from "../components/ui";
+import { Header, LikeButton, SaveButton } from "../components/ui";
 
 const ASSET = `${import.meta.env.BASE_URL}assets`;
 
@@ -41,13 +41,16 @@ export function OutfitCard({ outfit, note }: { outfit: Outfit; note?: string }) 
           <span>{countLabel}</span>
         </div>
       </div>
-      <a className="outfit-meta" href={`#/outfit/${outfit.id}`}>
-        <strong>{outfit.seller}</strong>
-        <span>
-          {outfit.occasion}
-          {(note ?? (outfit.mine ? "Just listed" : "")) ? ` · ${note ?? "Just listed"}` : ""}
-        </span>
-      </a>
+      <div className="outfit-foot">
+        <a className="outfit-meta" href={`#/outfit/${outfit.id}`}>
+          <strong>{outfit.seller}</strong>
+          <span>
+            {outfit.occasion}
+            {(note ?? (outfit.mine ? "Just listed" : "")) ? ` · ${note ?? "Just listed"}` : ""}
+          </span>
+        </a>
+        <LikeButton outfitId={outfit.id} />
+      </div>
     </article>
   );
 }
@@ -113,7 +116,6 @@ export function Discover() {
         {visible.length ? (
           <>
             <Masonry className="masonry masonry-mobile" count={2} list={visible} />
-            <Masonry className="masonry masonry-desktop" count={4} list={visible} />
           </>
         ) : (
           <div className="no-results">

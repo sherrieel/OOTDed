@@ -14,6 +14,34 @@ import { useStore } from "../store";
 const ASSET = `${import.meta.env.BASE_URL}assets`;
 
 export const Icon = {
+  Heart: ({ filled = false, size = 20 }: { filled?: boolean; size?: number }) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 20s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" />
+    </svg>
+  ),
+  Comment: ({ size = 20 }: { size?: number }) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M4.5 5.5h15v10h-9l-4 3.5v-3.5h-2z" />
+    </svg>
+  ),
   Back: () => (
     <svg
       width="22"
@@ -282,5 +310,27 @@ export function ItemRow({
           </button>
         ))}
     </article>
+  );
+}
+
+/** Like button with count, for outfit posts. Guests are asked to log in. */
+export function LikeButton({ outfitId, className = "" }: { outfitId: string; className?: string }) {
+  const { liked, likeCounts, toggleLike } = useStore();
+  const on = liked.has(outfitId);
+  const count = likeCounts.get(outfitId) ?? 0;
+  return (
+    <button
+      type="button"
+      className={`like-button ${on ? "is-liked" : ""} ${className}`}
+      aria-pressed={on}
+      aria-label={`${on ? "Unlike" : "Like"} this look, ${count} ${count === 1 ? "like" : "likes"}`}
+      onClick={(e) => {
+        e.preventDefault();
+        toggleLike(outfitId);
+      }}
+    >
+      <Icon.Heart filled={on} size={18} />
+      <span>{count}</span>
+    </button>
   );
 }

@@ -152,12 +152,6 @@ textarea:focus-visible {
   outline: 2px solid var(--wine);
   outline-offset: 4px;
 }
-
-@media (min-width: 900px) {
-  .checkout-page .sell-actions {
-    max-width: 560px;
-  }
-}
 .seller-group-head a {
   display: inline-flex;
   align-items: center;

@@ -583,22 +583,6 @@
   font-family: "DM Sans:Medium", Arial, sans-serif;
   font-weight: 500;
 }
-
-@media (min-width: 700px) {
-  .board-row {
-    margin: 0 0 18px;
-    padding: 0;
-  }
-  .occasion-list.profile-tabs {
-    width: 100%;
-    margin: 0 0 20px;
-    padding: 0;
-  }
-  .sold-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 /* Seller availability controls (Profile → Active Listings). */
 .listing-hint {
   margin: 4px 0 2px;

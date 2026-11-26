@@ -799,33 +799,3 @@
   font-size: 14px;
   font-weight: 500;
 }
-
-@media (min-width: 700px) {
-  .detail.sell-page {
-    padding: 8px 24px 32px;
-  }
-  .pieces-layout {
-    display: grid;
-    grid-template-columns: 340px minmax(0, 1fr);
-    gap: 40px;
-    align-items: start;
-  }
-  .pieces-layout .piece-list {
-    margin-top: 0;
-  }
-  .pieces-layout .edit-photo-col {
-    position: sticky;
-    top: 16px;
-  }
-  .item-tabs {
-    margin: 0 0 16px;
-    padding: 0;
-  }
-  .sell-actions {
-    margin: 28px 0 0;
-    padding: 14px 0;
-  }
-  .sell-title {
-    font-size: 36px;
-  }
-}

@@ -20,9 +20,23 @@ const GATE_COPY: Record<Gate, { title: string; body: string }> = {
     title: "Log in to save",
     body: "Create an account or log in to save looks and pieces you love.",
   },
+  like: {
+    title: "Log in to like",
+    body: "Create an account or log in to like looks and see what the community loves.",
+  },
+  comment: {
+    title: "Log in to comment",
+    body: "Create an account or log in to ask sellers questions and join the conversation.",
+  },
 };
 
 type Mode = "login" | "signup";
+
+/** Optional shared demo account (Netlify / .env.local settings), for instructors. */
+const DEMO =
+  import.meta.env.VITE_DEMO_EMAIL && import.meta.env.VITE_DEMO_PASSWORD
+    ? { email: import.meta.env.VITE_DEMO_EMAIL, password: import.meta.env.VITE_DEMO_PASSWORD }
+    : null;
 type Field = "email" | "password" | "username" | "displayName";
 
 function validate(mode: Mode, v: Record<Field, string>) {
@@ -309,6 +323,26 @@ export function AuthScreen({ initialMode = "login", gate }: { initialMode?: Mode
                   : "Log in"}
             </button>
           </form>
+        )}
+
+        {authMode === "supabase" && !signup && DEMO && (
+          <div className="auth-demo">
+            <span className="field-hint">Just looking around?</span>
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={busy}
+              onClick={async () => {
+                setFormError(null);
+                setBusy(true);
+                const failure = await signIn(DEMO.email, DEMO.password);
+                setBusy(false);
+                if (failure) setFormError(`The demo account couldn’t log in. ${failure.message}`);
+              }}
+            >
+              Explore with the demo account
+            </button>
+          </div>
         )}
 
         {authMode === "supabase" && (

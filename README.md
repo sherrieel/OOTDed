@@ -75,19 +75,20 @@ real database and real accounts, set up Supabase as described next.
 4. Open another new query, paste the whole of
    `supabase/migrations/20261127000000_auth_profiles.sql` and click **Run**. This creates each new
    user's profile automatically at sign-up and makes usernames permanent.
-5. **Email confirmation** stays **on** (Supabase's default, under **Authentication → Sign In /
-   Providers → Email → Confirm email**): new users must click the link in a confirmation email
-   before they can log in. Tell Supabase where those links should send people back to, under
-   **Authentication → URL Configuration**:
-   - **Site URL**: `http://localhost:5173` while developing (later, the deployed site's URL).
-   - **Redirect URLs**: add `http://localhost:5173/**` (and later `https://<your-site>/**`).
-
-   Without this, confirmation links point at Supabase's default `http://localhost:3000`.
+5. **Turn off email confirmation** (this course project uses plain email-and-password accounts):
+   **Authentication → Sign In / Providers → Email**, switch off **Confirm email**, **Save**.
+   New accounts can then log in straight away. (If it is on, new users must click a link in a
+   confirmation email, and Supabase's built-in email service only sends to members of your
+   Supabase organization; the app handles that flow too.) Under **Authentication → URL
+   Configuration**, set **Site URL** to the deployed site's address.
 6. Open another new query, paste the whole of
    `supabase/migrations/20261128000000_photo_storage.sql` and click **Run**. This creates the
    public `photos` storage bucket (5 MB per file, JPEG/PNG/WebP) where each user can only upload
    or delete files in their own folder.
-7. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
+7. Open another new query, paste the whole of `supabase/migrations/20261129000000_social.sql`
+   and click **Run**. This adds likes and comments (public to read, written only as yourself)
+   and some activity from the demo sellers.
+8. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
 
    ```bash
    cp .env.example .env.local
@@ -98,7 +99,14 @@ real database and real accounts, set up Supabase as described next.
    VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-8. Restart `pnpm dev`. The feed now loads from the database and you can create an account.
+9. Restart `pnpm dev`. The feed now loads from the database and you can create an account.
+
+**Demo account for instructors (optional).** Sign up in the app once with a demo-only email
+and password (for example username `demo`). Then add `VITE_DEMO_EMAIL` and
+`VITE_DEMO_PASSWORD` to Netlify's environment variables (or `.env.local`) and redeploy: the
+log-in screen shows **Explore with the demo account**. These values end up in the public
+JavaScript, so use a password you use nowhere else. Anyone using the button shares the same
+account and can change its data.
 
 **About the keys.** The publishable key is public by design: it is built into the JavaScript
 that every visitor downloads, and what it can do is limited by the row-level security policies.
@@ -278,37 +286,45 @@ tests/e2e/            Playwright tests on bundled data
 tests/supabase/       Playwright tests against the Supabase project
 ```
 
-## What is real and what is simulated
+## Feature checklist
 
-| Feature                                   | Status today                                        |
-| ----------------------------------------- | --------------------------------------------------- |
-| Discover feed, outfit and product pages   | Working, loaded from the Supabase database          |
-| Search, filters, sorting                  | Working, in the browser over the loaded catalog     |
-| Selling: photo upload, tagging, details   | Working, stored in the database + Supabase Storage  |
-| Sharing a look                            | Working (share sheet or copied link)                |
-| Saved looks and items, moodboards         | Working, stored in the database (any device)        |
-| Availability: Available / Reserved / Sold | Working, set by the seller, stored in the database  |
-| User accounts: sign-up, log-in, log-out   | Working, Supabase Auth                               |
-| Profile editing, profile photo            | Working, stored in the database + Supabase Storage  |
-| "AI" piece detection when selling         | **Simulated**: preset tag positions + colour sampling |
-| Checkout and payments                     | **Simulated** and labelled "Demo"; no card data is collected |
-| Orders, sales and shipping tracking       | **Simulated**                                       |
+"Verified live" means it was seen working against the Supabase project; "built" means the code
+and database rules are in place but it has not yet been exercised with a real signed-in account.
 
-Use **Profile → Settings → Reset prototype data** to clear everything stored in your browser.
+| Feature | Status |
+| --- | --- |
+| **MVP:** sign-up, log-in, log-out, sessions | Built (needs email confirmation off, or a confirmed account) |
+| **MVP:** profile editing, profile photo | Built |
+| **MVP:** listings with photos, price, size, condition, description | Built (6-step Sell flow, photos in Storage) |
+| **MVP:** outfit sharing with linked listings | Built; viewing and share links verified live |
+| **MVP:** discovery, search, filtering | Verified live (catalog from the database; search runs in the browser) |
+| **MVP:** saved looks, pieces and moodboards | Built |
+| **MVP:** seller availability (Available / Reserved / Sold) | Built (screen verified offline) |
+| Likes and like counts on looks | Built (needs the social migration) |
+| Comments on looks | Built (needs the social migration) |
+| Purchase requests | **Missing**: checkout is an instant, simulated purchase |
+| Seller accepts or rejects a request | **Missing**: simulated sales can only be marked shipped |
+| Personalized recommendations | **Missing**: "For You" shows every look, newest first |
+| Checkout, payments, orders, sales, shipping | **Simulated** and labelled "Demo" / "Simulated" |
+| "AI" piece detection when selling | **Simulated**: preset tag positions + colour sampling |
+| Editing or deleting a listing | **Missing** (sellers can mark pieces Sold) |
+| Mobile app experience | Phone layout on every screen; installable (Add to Home Screen) |
+
+Use **Profile → Settings → Reset prototype data** to clear what is stored in your browser.
 
 ## Known limitations
 
 This is a course project, deliberately kept simple. Known gaps:
 
-- **Confirmation emails.** Email confirmation is on, using Supabase's built-in email service,
-  which only emails members of your Supabase organization and only a few times an hour. Other
-  people can't finish signing up until an SMTP provider is connected (not set up for this
-  project). For a demo, sign up with an organization member's address, or create accounts in
-  **Authentication → Users → Add user** with **Auto Confirm User** ticked.
+- **Email confirmation is off** for this project, so anyone can create an account with any
+  email address, unverified. Fine for a class demo, not for a real marketplace.
 - **Search** and filters run in the browser over the catalog loaded at startup (fine for a
   class-sized catalog). Other people's new listings and status changes appear after a reload.
 - **Simulated by design:** checkout, payments, orders, sales and shipping, and the "AI" piece
   detection. Buying a piece marks it sold only for the buyer, not in the database.
+- **Not built:** purchase requests, seller accept/reject, personalized recommendations.
+- **Likes and comments** load when the app opens; other people's new likes appear after a
+  reload. Comments can be deleted only by their author.
 - **Listings can't be edited or deleted** after publishing; a seller can mark pieces Sold
   instead.
 - **Testing.** The two-account security tests are optional and were not run for this project.

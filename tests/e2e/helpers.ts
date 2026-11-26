@@ -18,6 +18,10 @@ export function watchPage(page: Page) {
 /** Every <img> on the page has finished loading and decoded to a real image. */
 export async function expectImagesLoaded(page: Page) {
   await page.waitForLoadState("networkidle");
+  // Under load some images are still arriving after "networkidle": wait for them to settle.
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, {
+    timeout: 10_000,
+  });
   const broken = await page.$$eval("img", (imgs) =>
     imgs
       .filter((i) => !i.complete || i.naturalWidth === 0)

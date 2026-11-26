@@ -104,6 +104,8 @@
   --wine: #702c3a;
   --muted: #716b65;
   --line: #e5dfd7;
+  /* Surround of the phone-width app column on larger screens. */
+  --frame: #ece6dd;
   color: var(--ink);
   background: var(--ivory);
   font-family: "DM Sans:Regular", Arial, sans-serif;
@@ -135,7 +137,7 @@
 
 .app-shell {
   min-height: 100dvh;
-  padding-bottom: 76px;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
   background: var(--ivory);
 }
 
@@ -247,10 +249,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-}
-
-.masonry-desktop {
-  display: none;
 }
 
 .outfit-column {
@@ -381,6 +379,7 @@
   right: 0;
   bottom: 0;
   left: 0;
+  padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
   background: rgb(250 248 244 / 96%);
   backdrop-filter: blur(10px);
@@ -431,124 +430,6 @@
   border-radius: 3px;
   background: var(--wine);
 }
-
-@media (min-width: 700px) {
-  .app-shell {
-    padding-bottom: 82px;
-  }
-
-  .brand-header {
-    height: 82px;
-    padding: 0 5.3vw;
-  }
-
-  .wordmark {
-    font-size: 36px;
-  }
-
-  .brand-line {
-    display: block;
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-
-  .occasion-scroll {
-    height: 56px;
-  }
-
-  .occasion-list {
-    gap: 32px;
-    padding: 0 5.3vw;
-  }
-
-  .occasion-list button {
-    height: 48px;
-  }
-
-  .discover-content {
-    padding: 32px 5.3vw 40px;
-  }
-
-  .editorial {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 28px;
-  }
-
-  .editorial h1 {
-    max-width: none;
-    font-size: clamp(30px, 3vw, 36px);
-    line-height: normal;
-  }
-
-  .editorial p {
-    font-size: 12px;
-  }
-
-  .masonry-mobile {
-    display: none;
-  }
-
-  .masonry-desktop {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px;
-  }
-
-  .outfit-column {
-    gap: 24px;
-  }
-
-  .outfit-card {
-    gap: 13px;
-  }
-
-  .save-button {
-    top: 12px;
-    right: 12px;
-    width: clamp(36px, 3.9vw, 47px);
-    height: clamp(36px, 3.9vw, 47px);
-  }
-
-  .save-button img {
-    width: clamp(19px, 2.1vw, 25px);
-    height: clamp(19px, 2.1vw, 25px);
-  }
-
-  .item-count {
-    bottom: 18px;
-    left: 12px;
-    gap: 7px;
-    padding: 7px 12px;
-    font-size: clamp(11px, 1.22vw, 14.6px);
-  }
-
-  .item-count img {
-    width: clamp(14px, 1.46vw, 18px);
-    height: clamp(14px, 1.46vw, 18px);
-  }
-
-  .outfit-meta {
-    gap: 4px;
-  }
-
-  .outfit-meta strong {
-    font-size: clamp(13px, 1.46vw, 17.5px);
-  }
-
-  .outfit-meta span {
-    font-size: clamp(11px, 1.22vw, 14.6px);
-  }
-
-  .bottom-nav {
-    width: 390px;
-    height: 76px;
-    margin: 0 auto;
-  }
-}
-
 /* Startup splash and load error (src/components/Boot.tsx). */
 .boot {
   display: flex;
@@ -564,4 +445,44 @@
 }
 .boot-error {
   padding-top: 25vh;
+}
+
+/*
+ * OOTDed is a mobile app: on every screen it uses the phone layout. On larger screens the app is
+ * shown as a centered phone-width column, with the bottom navigation pinned to that column.
+ */
+html {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (min-width: 560px) {
+  html {
+    background: var(--frame);
+  }
+  .app-shell {
+    max-width: 480px;
+    margin: 0 auto;
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 24px 60px rgb(34 34 34 / 8%);
+  }
+  .bottom-shell {
+    right: auto;
+    left: 50%;
+    width: 480px;
+    transform: translateX(-50%);
+  }
+  .notice.error.sync-toast {
+    max-width: 448px;
+  }
+}
+
+/* 16px text in form fields stops phones zooming the page when a field is tapped. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
 }

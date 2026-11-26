@@ -5,6 +5,7 @@ import { emptyAddress, type Address, type Order } from "./commerce";
 import { SAMPLE_BUYERS, makeSale, seedSales, type Sale } from "./sales";
 import { effectiveStatus, type Status } from "./data";
 import * as remote from "./api/saves";
+import * as social from "./api/social";
 import { newFilters, newSearch, type ArrayKey, type Filters, type SearchState } from "./search";
 import type { Account } from "./api/profile";
 import type { Gate } from "./auth";
@@ -63,6 +64,13 @@ interface Store {
   simulateSale: () => boolean;
   /** A seller sets one of their pieces to Available, Reserved or Sold. */
   setItemStatus: (itemId: string, status: Status) => void;
+  /** Likes on each look, and the looks the signed-in person liked. */
+  likeCounts: Map<string, number>;
+  liked: Set<string>;
+  toggleLike: (outfitId: string) => void;
+  /** Comments on each look (the list itself loads on the look's page). */
+  commentCounts: Map<string, number>;
+  adjustCommentCount: (outfitId: string, delta: number) => void;
   /** The last failed database update (shown to the person), if any. */
   syncError: string | null;
   clearSyncError: () => void;
@@ -118,6 +126,8 @@ interface Persisted {
   address: Address;
   paymentId: string;
   boards: Board[];
+  /** Looks liked offline (online, likes are in the database). */
+  liked?: string[];
   /** Only the photo is kept here; the rest of the profile belongs to the account. */
   profile: { photo?: string };
   sales: Sale[];
@@ -205,6 +215,12 @@ export function StoreProvider({
     savesInDb ? [] : (restored.boards ?? defaultBoards()),
   );
   const [syncError, setSyncError] = useState<string | null>(null);
+  // Offline there is only the demo account, so a like counts once and is kept in the browser.
+  const [liked, setLiked] = useState<Set<string>>(() => new Set(online ? [] : restored.liked));
+  const [likeCounts, setLikeCounts] = useState<Map<string, number>>(
+    () => new Map(online ? [] : (restored.liked ?? []).map((id) => [id, 1])),
+  );
+  const [commentCounts, setCommentCounts] = useState<Map<string, number>>(() => new Map());
   const [reload, setReload] = useState(0);
 
   // Load this account's saves and moodboards; new accounts get the default moodboards once.
@@ -233,6 +249,29 @@ export function StoreProvider({
       live = false;
     };
   }, [savesInDb, ns, reload]);
+
+  // Likes and comment counts are public: load them for guests too.
+  useEffect(() => {
+    if (!online) return;
+    let live = true;
+    Promise.all([social.fetchLikes(), social.fetchCommentCounts()])
+      .then(([likes, comments]) => {
+        if (!live) return;
+        const counts = new Map<string, number>();
+        const mine = new Set<string>();
+        for (const l of likes) {
+          counts.set(l.outfitId, (counts.get(l.outfitId) ?? 0) + 1);
+          if (l.profileId === account?.profileId) mine.add(l.outfitId);
+        }
+        setLikeCounts(counts);
+        setLiked(mine);
+        setCommentCounts(comments);
+      })
+      .catch((e: Error) => live && console.warn(e.message));
+    return () => {
+      live = false;
+    };
+  }, [online, account?.profileId, reload]);
 
   /**
    * Runs a database update after the screen has already changed. Updates run one at a time, in
@@ -265,6 +304,7 @@ export function StoreProvider({
 
   useEffect(() => {
     const data: Persisted = {
+      liked: online ? [] : [...liked],
       // Online accounts keep these in the database instead.
       savedOutfits: savesInDb ? [] : [...savedOutfits],
       savedItems: savesInDb ? [] : [...savedItems],
@@ -301,6 +341,7 @@ export function StoreProvider({
     photo,
     sales,
     keys,
+    liked,
   ]);
 
   useEffect(() => {
@@ -461,6 +502,23 @@ export function StoreProvider({
           setSyncError(e.message);
         });
     },
+    likeCounts,
+    liked,
+    toggleLike: (outfitId) => {
+      if (!signedIn) return onAuthRequired("like");
+      const liking = !liked.has(outfitId);
+      setLiked((s) => toggle(s, outfitId));
+      setLikeCounts((m) =>
+        new Map(m).set(outfitId, Math.max(0, (m.get(outfitId) ?? 0) + (liking ? 1 : -1))),
+      );
+      const profileId = account!.profileId;
+      sync(() => social.setLiked(outfitId, profileId, liking));
+    },
+    commentCounts,
+    adjustCommentCount: (outfitId, delta) =>
+      setCommentCounts((m) =>
+        new Map(m).set(outfitId, Math.max(0, (m.get(outfitId) ?? 0) + delta)),
+      ),
     syncError,
     clearSyncError: () => setSyncError(null),
   };

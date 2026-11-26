@@ -2,11 +2,12 @@ import { useState } from "react";
 import { effectiveStatus, money, outfitById, photoUrl, statusLabel } from "../data";
 import { useStore } from "../store";
 import { BoardSheet } from "../components/BoardSheet";
-import { Header, Icon, ItemRow, SaveButton } from "../components/ui";
+import { Header, Icon, ItemRow, LikeButton, SaveButton } from "../components/ui";
+import { Comments } from "../components/Comments";
 
 export function OutfitDetail({ id }: { id: string }) {
   const outfit = outfitById(id);
-  const { savedOutfits, toggleOutfit, purchased, applySearch } = useStore();
+  const { savedOutfits, toggleOutfit, purchased, applySearch, commentCounts } = useStore();
   const [active, setActive] = useState<string | null>(null);
   const [boards, setBoards] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
@@ -99,6 +100,23 @@ export function OutfitDetail({ id }: { id: string }) {
             </div>
           </div>
 
+          <div className="social-bar">
+            <LikeButton outfitId={outfit.id} className="is-large" />
+            <a
+              className="like-button is-large"
+              href="#comments"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("comments")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              <Icon.Comment size={18} />
+              <span>
+                {commentCounts.get(outfit.id) ?? 0}
+                <span className="sr-only"> comments</span>
+              </span>
+            </a>
+          </div>
           <p className="caption">{outfit.caption}</p>
           <ul className="chips" aria-label="Occasion tags">
             {outfit.tags.map((t) => (
@@ -150,6 +168,7 @@ export function OutfitDetail({ id }: { id: string }) {
               ))}
             </div>
           </section>
+          <Comments outfitId={outfit.id} />
         </section>
       </main>
       {boards && <BoardSheet kind="outfit" id={outfit.id} onClose={() => setBoards(false)} />}
