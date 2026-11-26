@@ -27,7 +27,7 @@ const GATED: Partial<Record<Route["name"], Gate>> = {
 
 function Screen() {
   const route = useRoute();
-  const { status } = useAuth();
+  const { status, mode } = useAuth();
   const gate = status === "signedOut" ? GATED[route.name] : undefined;
   const authRoute = route.name === "login" || route.name === "signup";
   const active =
@@ -46,9 +46,11 @@ function Screen() {
             : "Discover";
 
   // Once signed in, the log-in and sign-up screens hand back to where the person came from.
+  // (Offline, the demo account is always signed in; the log-in screen explains that instead.)
   useEffect(() => {
-    if (authRoute && status === "signedIn") window.location.replace(takeReturnTo());
-  }, [authRoute, status]);
+    if (mode === "supabase" && authRoute && status === "signedIn")
+      window.location.replace(takeReturnTo());
+  }, [mode, authRoute, status]);
 
   useEffect(() => {
     const titles: Record<string, string> = {
