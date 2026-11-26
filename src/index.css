@@ -1,0 +1,480 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Bodoni Moda:Regular";
+  src: url("https://static.figma.com/font/BodoniModa_opsz_wght__2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "DM Sans:Medium";
+  src: url("https://static.figma.com/font/DMSans_opsz_wght__1") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+}
+
+@font-face {
+  font-family: "DM Sans:Regular";
+  src: url("https://static.figma.com/font/DMSans_opsz_wght__1") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "DM Sans:SemiBold";
+  src: url("https://static.figma.com/font/DMSans_opsz_wght__1") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+}
+
+:root {
+  --ivory: #faf8f4;
+  --ink: #222222;
+  --wine: #702c3a;
+  --muted: #716b65;
+  --line: #e5dfd7;
+  color: var(--ink);
+  background: var(--ivory);
+  font-family: "DM Sans:Regular", Arial, sans-serif;
+  font-synthesis: none;
+}
+
+@layer base {
+  html {
+    background: var(--ivory);
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100dvh;
+    background: var(--ivory);
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--wine);
+    outline-offset: 3px;
+  }
+}
+
+.app-shell {
+  min-height: 100dvh;
+  padding-bottom: 76px;
+  background: var(--ivory);
+}
+
+.brand-header {
+  display: flex;
+  height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+
+.wordmark {
+  color: var(--wine);
+  font-family: "Bodoni Moda:Regular", Georgia, serif;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.brand-line {
+  display: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variation-settings: "opsz" 14;
+}
+
+.bag-button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  cursor: pointer;
+}
+
+.bag-button img {
+  width: 24px;
+  height: 24px;
+}
+
+.occasion-scroll {
+  height: 48px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.occasion-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.occasion-list {
+  display: flex;
+  width: max-content;
+  gap: 24px;
+  padding: 0 20px;
+}
+
+.occasion-list button {
+  height: 48px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-family: "DM Sans:Regular", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  font-variation-settings: "opsz" 14;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.occasion-list button.is-active {
+  border-color: var(--wine);
+  color: var(--wine);
+  font-family: "DM Sans:SemiBold", Arial, sans-serif;
+  font-weight: 600;
+}
+
+.discover-content {
+  width: 100%;
+  padding: 18px 16px 28px;
+}
+
+.editorial {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 22px;
+}
+
+.editorial h1 {
+  max-width: 350px;
+  font-family: "Bodoni Moda:Regular", Georgia, serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 31px;
+}
+
+.editorial p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: normal;
+  font-variation-settings: "opsz" 14;
+}
+
+.masonry {
+  align-items: flex-start;
+}
+
+.masonry-mobile {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.masonry-desktop {
+  display: none;
+}
+
+.outfit-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.outfit-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.outfit-photo {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #eee9e2;
+}
+
+.outfit-photo.is-tall {
+  aspect-ratio: 174 / 278;
+}
+
+.outfit-photo.is-short {
+  aspect-ratio: 174 / 244;
+}
+
+.outfit-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.save-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ivory);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.save-button:active {
+  transform: scale(0.92);
+}
+
+.save-button img {
+  width: 17px;
+  height: 17px;
+}
+
+.save-button.is-saved {
+  background: var(--wine);
+}
+
+.save-button.is-saved img {
+  filter: invert(1);
+}
+
+.item-count {
+  position: absolute;
+  bottom: 13px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 2px;
+  background: var(--ivory);
+  font-family: "DM Sans:Medium", Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: normal;
+  font-variation-settings: "opsz" 14;
+}
+
+.item-count img {
+  width: 12px;
+  height: 12px;
+}
+
+.outfit-meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  line-height: normal;
+}
+
+.outfit-meta strong {
+  overflow: hidden;
+  font-family: "DM Sans:Medium", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  font-variation-settings: "opsz" 14;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outfit-meta span {
+  color: var(--muted);
+  font-size: 10px;
+  font-variation-settings: "opsz" 14;
+}
+
+.empty-state {
+  padding: 56px 0;
+  color: var(--muted);
+  font-family: "Bodoni Moda:Regular", Georgia, serif;
+  font-size: 24px;
+  text-align: center;
+}
+
+.bottom-shell {
+  position: fixed;
+  z-index: 20;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-top: 1px solid var(--line);
+  background: rgb(250 248 244 / 96%);
+  backdrop-filter: blur(10px);
+}
+
+.bottom-nav {
+  display: flex;
+  width: 100%;
+  height: 76px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 10px 8px 8px;
+}
+
+.nav-item {
+  display: flex;
+  width: 64px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: normal;
+  font-variation-settings: "opsz" 14;
+  cursor: pointer;
+}
+
+.nav-item.is-active {
+  color: var(--wine);
+  font-family: "DM Sans:SemiBold", Arial, sans-serif;
+  font-weight: 600;
+}
+
+.nav-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+}
+
+.nav-icon img {
+  width: 24px;
+  height: 24px;
+}
+
+.nav-item.is-sell .nav-icon {
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--wine);
+}
+
+@media (min-width: 700px) {
+  .app-shell {
+    padding-bottom: 82px;
+  }
+
+  .brand-header {
+    height: 82px;
+    padding: 0 5.3vw;
+  }
+
+  .wordmark {
+    font-size: 36px;
+  }
+
+  .brand-line {
+    display: block;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .occasion-scroll {
+    height: 56px;
+  }
+
+  .occasion-list {
+    gap: 32px;
+    padding: 0 5.3vw;
+  }
+
+  .occasion-list button {
+    height: 48px;
+  }
+
+  .discover-content {
+    padding: 32px 5.3vw 40px;
+  }
+
+  .editorial {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+
+  .editorial h1 {
+    max-width: none;
+    font-size: clamp(30px, 3vw, 36px);
+    line-height: normal;
+  }
+
+  .editorial p {
+    font-size: 12px;
+  }
+
+  .masonry-mobile {
+    display: none;
+  }
+
+  .masonry-desktop {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .outfit-column {
+    gap: 24px;
+  }
+
+  .outfit-card {
+    gap: 13px;
+  }
+
+  .save-button {
+    top: 12px;
+    right: 12px;
+    width: clamp(36px, 3.9vw, 47px);
+    height: clamp(36px, 3.9vw, 47px);
+  }
+
+  .save-button img {
+    width: clamp(19px, 2.1vw, 25px);
+    height: clamp(19px, 2.1vw, 25px);
+  }
+
+  .item-count {
+    bottom: 18px;
+    left: 12px;
+    gap: 7px;
+    padding: 7px 12px;
+    font-size: clamp(11px, 1.22vw, 14.6px);
+  }
+
+  .item-count img {
+    width: clamp(14px, 1.46vw, 18px);
+    height: clamp(14px, 1.46vw, 18px);
+  }
+
+  .outfit-meta {
+    gap: 4px;
+  }
+
+  .outfit-meta strong {
+    font-size: clamp(13px, 1.46vw, 17.5px);
+  }
+
+  .outfit-meta span {
+    font-size: clamp(11px, 1.22vw, 14.6px);
+  }
+
+  .bottom-nav {
+    width: 390px;
+    height: 76px;
+    margin: 0 auto;
+  }
+}

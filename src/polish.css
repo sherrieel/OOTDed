@@ -1,0 +1,165 @@
+/* Final refinements: touch targets, readable secondary text, focus, reduced motion.
+   Loaded last so it can tune the page-level stylesheets without redesigning them. */
+
+/* Touch targets (44px where it is a primary control, 40px for dense chips) */
+.text-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+}
+.text-btn.left {
+  margin-left: -6px;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.back-button,
+.bag-button {
+  width: 44px;
+  height: 44px;
+}
+.save-button::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.save-button.is-static::before {
+  display: none;
+}
+.outfit-card {
+  gap: 3px;
+}
+.outfit-meta {
+  padding: 6px 0 8px;
+}
+.chip-btn {
+  min-height: 40px;
+}
+.recents li button {
+  min-height: 40px;
+}
+.chip-x {
+  display: inline-grid;
+  min-width: 40px;
+  min-height: 40px;
+  place-items: center;
+}
+.quick-add {
+  min-height: 40px;
+}
+.chips a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+}
+.progress-bars button {
+  position: relative;
+}
+.progress-bars button::after {
+  content: "";
+  position: absolute;
+  inset: -14px 0;
+}
+.occasion-list {
+  gap: 12px;
+  padding: 0 14px;
+}
+.occasion-list button {
+  min-width: 44px;
+  padding: 0 6px;
+}
+.board-btn {
+  min-height: 40px;
+}
+.item-tabs button {
+  min-height: 40px;
+}
+
+/* Readable secondary text */
+.item-meta,
+.field-hint,
+.tag-hint,
+.trust,
+.sell-actions .why {
+  font-size: 12px;
+}
+.status {
+  font-size: 11px;
+}
+.outfit-meta span {
+  font-size: 11px;
+}
+.deadline {
+  font-size: 12px;
+}
+.filter-btn {
+  min-height: 40px;
+}
+.toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.toolbar .sort {
+  margin-left: auto;
+}
+
+/* Focus */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 2px;
+}
+.search-bar input:focus-visible,
+.money-input input:focus-visible,
+.board-new input:focus-visible {
+  outline: none;
+}
+.sheet:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Shopping tags: bigger hit area and a visible keyboard focus ring on the dot */
+.shop-tag:focus-visible {
+  outline: none;
+}
+.shop-tag:focus-visible .tag-dot {
+  outline: 2px solid var(--wine);
+  outline-offset: 4px;
+}
+.tag-dot::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+.edit-tag:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 4px;
+}
+
+@media (min-width: 900px) {
+  .checkout-page .sell-actions {
+    max-width: 560px;
+  }
+}
+.seller-group-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

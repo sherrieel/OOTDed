@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="64" height="14" viewBox="0 0 64 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Signal, Wi-Fi and battery">
+<path id="Vector" d="M0 10H3V13H0V10ZM5 7H8V13H5V7ZM10 4H13V13H10V4ZM15 1H18V13H15V1Z" fill="#222222"/>
+<path id="Vector_2" d="M23 4C27.6667 0 32.3333 0 37 4L35 6C31.6667 3.33333 28.3333 3.33333 25 6L23 4ZM27 8C29 6 31 6 33 8L30 12L27 8Z" fill="#222222"/>
+<path id="Vector_3" d="M45 2H59C60.1046 2 61 2.89543 61 4V10C61 11.1046 60.1046 12 59 12H45C43.8954 12 43 11.1046 43 10V4C43 2.89543 43.8954 2 45 2Z" stroke="#222222"/>
+<path id="Vector_4" d="M58 4H46C45.4477 4 45 4.44772 45 5V9C45 9.55228 45.4477 10 46 10H58C58.5523 10 59 9.55228 59 9V5C59 4.44772 58.5523 4 58 4Z" fill="#222222"/>
+<path id="Vector_5" d="M63 5H64V9H63V5Z" fill="#222222"/>
+</g>
+</svg>
