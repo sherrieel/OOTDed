@@ -215,6 +215,8 @@ export function StoreProvider({
     savesInDb ? [] : (restored.boards ?? defaultBoards()),
   );
   const [syncError, setSyncError] = useState<string | null>(null);
+  /** Saves/unsaves not yet confirmed by the database ("o:<outfit id>" or "i:<item id>"). */
+  const pendingSaves = useRef(new Map<string, boolean>());
   // Offline there is only the demo account, so a like counts once and is kept in the browser.
   const [liked, setLiked] = useState<Set<string>>(() => new Set(online ? [] : restored.liked));
   const [likeCounts, setLikeCounts] = useState<Map<string, number>>(
@@ -231,15 +233,30 @@ export function StoreProvider({
       try {
         let saves = await remote.fetchSaves();
         const seededKey = `ootded:boards-seeded:${ns}`;
+        // Stop if the person logged out meanwhile: the request would go out without their login.
+        if (!live) return;
         if (!saves.boards.length && !localStorage.getItem(seededKey)) {
           const defaults = defaultBoards().map((b) => ({ id: crypto.randomUUID(), name: b.name }));
-          await remote.createBoards(defaults);
-          localStorage.setItem(seededKey, "1");
+          // Another tab or an earlier visit may be creating them at the same moment; a duplicate
+          // name just means they already exist, so carry on and load what is there.
+          await remote.createBoards(defaults).catch(() => undefined);
+          if (!live) return;
           saves = await remote.fetchSaves();
+          // Only remember once the boards really exist, so an interrupted attempt is retried.
+          if (saves.boards.length) localStorage.setItem(seededKey, "1");
         }
         if (!live) return;
-        setSavedOutfits(new Set(saves.outfits));
-        setSavedItems(new Set(saves.items));
+        // Keep any save or unsave made while this was loading (its update may still be on its way).
+        const outfitsNow = new Set(saves.outfits);
+        const itemsNow = new Set(saves.items);
+        for (const [key, on] of pendingSaves.current) {
+          const [kind, id] = [key.slice(0, 1), key.slice(2)];
+          const set = kind === "o" ? outfitsNow : itemsNow;
+          if (on) set.add(id);
+          else set.delete(id);
+        }
+        setSavedOutfits(outfitsNow);
+        setSavedItems(itemsNow);
         setBoards(saves.boards);
       } catch (e) {
         if (live) setSyncError((e as Error).message);
@@ -279,12 +296,23 @@ export function StoreProvider({
    * reloaded from the database and the person is told what went wrong.
    */
   const queue = useRef<Promise<void>>(Promise.resolve());
+  // False once this account's store is gone (log-out): queued updates are dropped, since they
+  // could only run without the person's login.
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
   const sync = (work: () => Promise<void>) => {
     if (!savesInDb) return;
-    queue.current = queue.current.then(work).catch((e: Error) => {
-      setSyncError(e.message);
-      setReload((n) => n + 1);
-    });
+    queue.current = queue.current
+      .then(() => (alive.current ? work() : undefined))
+      .catch((e: Error) => {
+        setSyncError(e.message);
+        setReload((n) => n + 1);
+      });
   };
   const [photo, setPhoto] = useState<string | undefined>(restored.profile?.photo);
   const profile: Profile = account
@@ -366,7 +394,10 @@ export function StoreProvider({
       if (!saving)
         setBoards((bs) => bs.map((b) => ({ ...b, outfits: b.outfits.filter((x) => x !== id) })));
       setSavedOutfits((s) => toggle(s, id));
-      sync(() => remote.setSaved("outfit", id, saving));
+      pendingSaves.current.set(`o:${id}`, saving);
+      sync(() =>
+        remote.setSaved("outfit", id, saving).finally(() => pendingSaves.current.delete(`o:${id}`)),
+      );
     },
     toggleItem: (id) => {
       if (!signedIn) return onAuthRequired("save");
@@ -374,7 +405,10 @@ export function StoreProvider({
       if (!saving)
         setBoards((bs) => bs.map((b) => ({ ...b, items: b.items.filter((x) => x !== id) })));
       setSavedItems((s) => toggle(s, id));
-      sync(() => remote.setSaved("item", id, saving));
+      pendingSaves.current.set(`i:${id}`, saving);
+      sync(() =>
+        remote.setSaved("item", id, saving).finally(() => pendingSaves.current.delete(`i:${id}`)),
+      );
     },
     bag,
     addToBag: (id) => setBag((b) => (b.includes(id) ? b : [...b, id])),
@@ -495,7 +529,7 @@ export function StoreProvider({
       setListings((l) => [...l]);
       if (!online) return;
       queue.current = queue.current
-        .then(() => remote.updateItemStatus(itemId, status))
+        .then(() => (alive.current ? remote.updateItemStatus(itemId, status) : undefined))
         .catch((e: Error) => {
           item.status = before;
           setListings((l) => [...l]);

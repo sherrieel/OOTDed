@@ -85,6 +85,9 @@ real database and real accounts, set up Supabase as described next.
    `supabase/migrations/20261128000000_photo_storage.sql` and click **Run**. This creates the
    public `photos` storage bucket (5 MB per file, JPEG/PNG/WebP) where each user can only upload
    or delete files in their own folder.
+   Then run `supabase/migrations/20261130000000_photo_storage_select.sql` too: it lets users
+   see their own files, which Storage requires before it will delete them (replacing a profile
+   photo, cleaning up after a failed publish).
 7. Open another new query, paste the whole of `supabase/migrations/20261129000000_social.sql`
    and click **Run**. This adds likes and comments (public to read, written only as yourself)
    and some activity from the demo sellers.
@@ -288,20 +291,21 @@ tests/supabase/       Playwright tests against the Supabase project
 
 ## Feature checklist
 
-"Verified live" means it was seen working against the Supabase project; "built" means the code
-and database rules are in place but it has not yet been exercised with a real signed-in account.
+"Verified live" means a scripted browser session on a phone-sized screen exercised it with a
+fresh account against the real Supabase project (Nov 2026; production build of this code, four
+clean runs in a row). It does not cover the Netlify host's own settings.
 
 | Feature | Status |
 | --- | --- |
-| **MVP:** sign-up, log-in, log-out, sessions | Built (needs email confirmation off, or a confirmed account) |
-| **MVP:** profile editing, profile photo | Built |
-| **MVP:** listings with photos, price, size, condition, description | Built (6-step Sell flow, photos in Storage) |
-| **MVP:** outfit sharing with linked listings | Built; viewing and share links verified live |
-| **MVP:** discovery, search, filtering | Verified live (catalog from the database; search runs in the browser) |
-| **MVP:** saved looks, pieces and moodboards | Built |
-| **MVP:** seller availability (Available / Reserved / Sold) | Built (screen verified offline) |
-| Likes and like counts on looks | Built (needs the social migration) |
-| Comments on looks | Built (needs the social migration) |
+| **MVP:** sign-up, log-in, log-out, staying logged in across reloads | Verified live |
+| **MVP:** profile editing (name, bio, ship-from), profile photo upload | Verified live |
+| **MVP:** listings with photos, price, size, condition, description | Verified live (6-step Sell flow; outfit and piece photos in Storage) |
+| **MVP:** outfit sharing with linked listings | Verified live (look → its pieces → product page; share link) |
+| **MVP:** discovery, search, filtering | Verified live (search runs in the browser over the loaded catalog) |
+| **MVP:** saved looks, pieces and moodboards, on another device | Verified live |
+| **MVP:** seller availability (Available / Reserved / Sold), seen by a guest | Verified live |
+| Likes and like counts on looks | Verified live |
+| Comments on looks (post, persist, delete your own) | Verified live |
 | Purchase requests | **Missing**: checkout is an instant, simulated purchase |
 | Seller accepts or rejects a request | **Missing**: simulated sales can only be marked shipped |
 | Personalized recommendations | **Missing**: "For You" shows every look, newest first |
@@ -325,6 +329,9 @@ This is a course project, deliberately kept simple. Known gaps:
 - **Not built:** purchase requests, seller accept/reject, personalized recommendations.
 - **Likes and comments** load when the app opens; other people's new likes appear after a
   reload. Comments can be deleted only by their author.
+- **Netlify visitor access.** If the Netlify project has visitor access protection on
+  (Project configuration → Access & security → Visitor access), visitors must log in to
+  Netlify first; turn it off for a public demo.
 - **Listings can't be edited or deleted** after publishing; a seller can mark pieces Sold
   instead.
 - **Testing.** The two-account security tests are optional and were not run for this project.

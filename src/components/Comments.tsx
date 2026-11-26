@@ -132,7 +132,12 @@ export function Comments({ outfitId }: { outfitId: string }) {
                 setError(null);
               }}
             />
-            <button type="submit" className="btn btn-outline" disabled={posting || !draft.trim()}>
+            {/* Wait for the thread to load, or it would replace a just-posted comment. */}
+            <button
+              type="submit"
+              className="btn btn-outline"
+              disabled={posting || !draft.trim() || comments === null}
+            >
               {posting ? "Posting…" : "Post"}
             </button>
           </form>
