@@ -6,7 +6,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { cropStyle, photoUrl } from "../data";
+import { assetUrl, cropStyle, photoUrl } from "../data";
 import { Header, Icon } from "../components/ui";
 import { getBrands } from "../search";
 import {
@@ -171,9 +171,9 @@ function PhotosStep({ d, patch, setDraft }: Ctx & { setDraft: (fn: (d: Draft) =>
   async function sampleProducts() {
     setBusy(true);
     const defs = [
-      { src: "/assets/f1531.png", x: 55, y: 50, z: 2, category: "Dresses" },
-      { src: "/assets/f1531.png", x: 36, y: 48, z: 3.2, category: "Bags" },
-      { src: "/assets/0e2bb.png", x: 57, y: 40, z: 2, category: "Outerwear" },
+      { src: assetUrl("f1531.png"), x: 55, y: 50, z: 2, category: "Dresses" },
+      { src: assetUrl("f1531.png"), x: 36, y: 48, z: 3.2, category: "Bags" },
+      { src: assetUrl("0e2bb.png"), x: 57, y: 40, z: 2, category: "Outerwear" },
     ];
     const added: DraftItem[] = [];
     for (const s of defs) {
@@ -259,14 +259,14 @@ function PhotosStep({ d, patch, setDraft }: Ctx & { setDraft: (fn: (d: Draft) =>
                   className="sample"
                   onClick={() =>
                     patch({
-                      outfitPhoto: `/assets/${s.image}`,
+                      outfitPhoto: assetUrl(s.image),
                       isSample: true,
                       items: [],
                       scanned: false,
                     })
                   }
                 >
-                  <img src={`/assets/${s.image}`} alt="" />
+                  <img src={assetUrl(s.image)} alt="" />
                   <span>{s.label}</span>
                 </button>
               ))}

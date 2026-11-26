@@ -1,37 +1,34 @@
-# figma-make-app
+# OOTDed
 
-React + Vite + Tailwind CSS project running inside Figma Make.
+Secondhand fashion marketplace through outfit sharing. Standalone React + Vite + TypeScript app
+(no Figma Make dependency). See README.md for setup, scripts and roadmap.
 
-## Development Server
+## Commands
 
-A Vite development server is **already running** on `$PORT` (default 8443). You don't need to start it manually.
+- `pnpm dev`: dev server on http://localhost:5173 (`PORT` overrides)
+- `pnpm build`: type-check + production build into `dist/` (`BASE_PATH` sets a sub-path)
+- `pnpm typecheck`: `tsc --noEmit`
+- `pnpm test`: Playwright end-to-end tests (builds and serves on ports 4310/4311)
 
-- Preview URL: The user can access the running app through the preview panel
-- Hot reload: Changes to source files are reflected immediately
+## Project structure
 
-## Project Structure
+- `src/main.tsx`: entry point; imports `polish.css` and `index.css`, mounts `App`
+- `src/App.tsx`: screen switcher + bottom navigation, driven by `src/router.ts` (hash routes)
+- `src/store.tsx`: all app state in one React context, persisted to `localStorage`
+- `src/data.ts`: seed outfits/items, `assetUrl()` / `photoUrl()` helpers
+- `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`: domain logic
+- `src/pages/*`, `src/components/*`: screens and shared UI
+- `public/assets/`: bundled photos and icons (plain git files, not LFS)
+- `tests/e2e/`: Playwright tests
 
-This is the canonical project structure. Start with task-relevant files below. Only follow imports or inspect other files when required, when a documented path is missing, or when the repository contradicts this guide.
+## Conventions
 
-- `src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
-- `src/App.tsx` - Primary application component and the usual starting point for UI work
-- `src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
-- `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
-- `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
-- `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias for `src`
-- `.mise.toml` - Toolchain versions for Node.js and pnpm
-
-## Dependencies
-
-- Runtime: React 19 and React DOM 19
-- Styling: Tailwind CSS v4 with the `@tailwindcss/vite` plugin
-- Build tooling: Vite 8, TypeScript 5.7, and `@vitejs/plugin-react`
-- Formatting: oxfmt
-
-## Styling
-
-This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin configured in `vite.config.ts`. `src/index.css` imports Tailwind with `@import 'tailwindcss';`. Use Tailwind utility classes directly in JSX and put global CSS or Tailwind v4 theme customization in `src/index.css`. This scaffold does not need a Tailwind config file or PostCSS config.
-
-`src/main.tsx` imports `src/index.css`, so global font wiring belongs in `src/index.css`. Keep CSS `@import` statements first, then add any `@font-face` rules and font-family defaults there.
-
-Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascade layer overrides every layer regardless of specificity. Put global element styles, such as resets and defaults for `body`, headings, `button`, or `input`, inside `@layer base { ... }` so utility classes on those elements still apply. Tailwind's Preflight already applies `box-sizing: border-box`, removes default margins, and sets `font: inherit` on form controls, so do not repeat those rules.
+- Preserve the existing visual design. Styling is hand-written CSS in `src/*.css`; Tailwind v4
+  is imported in `src/index.css` and available for new utility classes. Put global element
+  styles inside `@layer base { ... }` so utilities still apply.
+- Fonts are self-hosted from `@fontsource-variable` in `src/index.css`. The family names
+  (`"DM Sans:Regular"`, `"DM Sans:Medium"`, `"DM Sans:SemiBold"`, `"Bodoni Moda:Regular"`) are
+  referenced throughout the CSS; keep them.
+- Never hard-code `/assets/...`: use `assetUrl(file)` from `src/data.ts` (or
+  `import.meta.env.BASE_URL`) so the app works under a sub-path.
+- Checkout, payments, orders and sales are simulated and must stay clearly labelled as such.

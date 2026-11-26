@@ -2,7 +2,7 @@ import { effectiveStatus, occasions, outfits, photoUrl, type Outfit } from "../d
 import { useStore } from "../store";
 import { Header, SaveButton } from "../components/ui";
 
-const ASSET = "/assets";
+const ASSET = `${import.meta.env.BASE_URL}assets`;
 
 export function OutfitCard({ outfit, note }: { outfit: Outfit; note?: string }) {
   const { savedOutfits, toggleOutfit, purchased } = useStore();

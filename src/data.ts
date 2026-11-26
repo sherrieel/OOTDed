@@ -884,9 +884,15 @@ export function cropStyle(image: string, x: number, y: number, zoom: number) {
   };
 }
 
-/** Bundled asset filenames resolve to /assets; uploaded photos are already URLs. */
+/**
+ * URL of a file in public/assets. Uses Vite's base path so the app also works when it is
+ * hosted under a sub-path (for example GitHub Pages at /OOTDed/).
+ */
+export const assetUrl = (file: string) => `${import.meta.env.BASE_URL}assets/${file}`;
+
+/** Bundled asset filenames resolve to public/assets; uploaded photos are already URLs. */
 export const photoUrl = (img: string) =>
-  /^(data:|blob:|\/|https?:)/.test(img) ? img : `/assets/${img}`;
+  /^(data:|blob:|\/|https?:)/.test(img) ? img : assetUrl(img);
 
 /** Adds a seller-created look to the top of the marketplace. */
 export function registerOutfit(o: Outfit) {

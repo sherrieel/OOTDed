@@ -1,19 +1,29 @@
 {
-  "name": "figma-make-app",
-  "version": "1.0.0",
+  "name": "ootded",
+  "version": "0.1.0",
   "private": true,
+  "description": "OOTDed: a secondhand fashion marketplace through outfit sharing (SI 535 final project).",
   "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test",
+    "test:e2e": "playwright test",
     "format": "oxfmt"
   },
   "dependencies": {
+    "@fontsource-variable/bodoni-moda": "5.3.0",
+    "@fontsource-variable/dm-sans": "5.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

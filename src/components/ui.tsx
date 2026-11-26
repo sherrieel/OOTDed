@@ -11,7 +11,7 @@ import {
 import { goBack } from "../router";
 import { useStore } from "../store";
 
-const ASSET = "/assets";
+const ASSET = `${import.meta.env.BASE_URL}assets`;
 
 export const Icon = {
   Back: () => (
