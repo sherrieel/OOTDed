@@ -8,7 +8,7 @@ export type Route =
   | { name: "order"; id: string }
   | { name: "sale"; id: string }
   | { name: "profile"; id?: string }
-  | { name: "bag" | "saved" | "search" | "sell" | "orders" };
+  | { name: "bag" | "saved" | "search" | "sell" | "orders" | "login" | "signup" };
 
 export function parse(hash: string): Route {
   const [, name, id] = hash.replace(/^#/, "").split("/");
@@ -23,7 +23,9 @@ export function parse(hash: string): Route {
     name === "saved" ||
     name === "search" ||
     name === "sell" ||
-    name === "orders"
+    name === "orders" ||
+    name === "login" ||
+    name === "signup"
   )
     return { name };
   return { name: "discover" };

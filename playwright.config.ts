@@ -34,8 +34,16 @@ export default defineConfig({
     ...(withSupabase
       ? [
           {
+            name: "supabase-setup",
+            testDir: "tests/supabase",
+            testMatch: /.*\.setup\.ts/,
+            use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4312/" },
+          },
+          {
             name: "supabase",
             testDir: "tests/supabase",
+            testMatch: /.*\.spec\.ts/,
+            dependencies: ["supabase-setup"],
             use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4312/" },
           },
         ]

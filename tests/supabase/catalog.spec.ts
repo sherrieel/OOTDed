@@ -13,7 +13,8 @@ test("the database catalog matches the bundled demo data, field for field", asyn
     `outfits?select=${encodeURIComponent(CATALOG_QUERY.replace(/\s+/g, ""))}&order=created_at.desc`,
   );
   expect(res.status).toBe(200);
-  const fromDb = (res.body as OutfitRow[]).map((r) => toOutfit(r));
+  // Looks with no visible pieces (e.g. a test account's hidden listing) never reach the feed.
+  const fromDb = (res.body as OutfitRow[]).map((r) => toOutfit(r)).filter((o) => o.items.length);
 
   // Same looks, in the same feed order.
   expect(fromDb.map((o) => o.id)).toEqual(demo.map((o) => o.id));

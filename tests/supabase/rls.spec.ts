@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("anyone can read the public catalog", async ({ page }) => {
-  const looks = await rest(page, "outfits?select=id");
+  const looks = await rest(page, "outfits?select=id,items!inner(id)");
   const pieces = await rest(page, "items?select=id,status");
   const sellers = await rest(page, "profiles?select=username,rating,sales_count");
   expect(looks.status).toBe(200);

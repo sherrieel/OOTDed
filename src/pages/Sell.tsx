@@ -42,7 +42,8 @@ import {
   type DraftItem,
 } from "../sell";
 import { colorSwatch, colors } from "../search";
-import { useStore } from "../store";
+import { useStore, type Profile } from "../store";
+import { publicLocation } from "../api/profile";
 import "../sell.css";
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -909,9 +910,15 @@ function PriceStep({ d, update }: Ctx) {
 
 /* ---------- Step 6: preview ---------- */
 
+const sellerOf = (p: Profile) => ({
+  username: p.username,
+  location: publicLocation(p.shipFrom),
+});
+
 function PreviewStep({ d, patch, go }: Ctx) {
   const items = selected(d);
-  const look = buildOutfit(d, "preview");
+  const { profile } = useStore();
+  const look = buildOutfit(d, "preview", sellerOf(profile));
   const total = items.reduce((n, x) => n + parsePrice(x.price), 0);
   return (
     <>
@@ -933,7 +940,7 @@ function PreviewStep({ d, patch, go }: Ctx) {
               ))}
           </div>
           <div className="preview-meta">
-            <strong>@your.closet</strong>
+            <strong>{look.seller}</strong>
             <span className="item-meta">{look.occasion} · New seller</span>
             <p className="caption small">{look.caption}</p>
             <button type="button" className="text-btn left" onClick={() => go(2)}>
@@ -1047,7 +1054,7 @@ function Success({ id, reset }: { id: string; reset: () => void }) {
 /* ---------- Flow container ---------- */
 
 export function Sell() {
-  const { draft: d, setDraft, resetDraft, publish, listings } = useStore();
+  const { draft: d, setDraft, resetDraft, publish, listings, profile } = useStore();
   const patch = (p: Partial<Draft>) => setDraft((x) => ({ ...x, ...p }));
   const update = (id: string, p: Partial<DraftItem>) =>
     setDraft((x) => ({
@@ -1094,7 +1101,7 @@ export function Sell() {
 
   function publishNow() {
     const id = `mine${Date.now().toString(36)}`;
-    publish(buildOutfit(d, id));
+    publish(buildOutfit(d, id, sellerOf(profile)));
     patch({ publishedId: id });
   }
 

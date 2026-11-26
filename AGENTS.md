@@ -16,7 +16,11 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 
 - `src/main.tsx`: entry point; imports `polish.css` and `index.css`, mounts `App`
 - `src/App.tsx`: screen switcher + bottom navigation, driven by `src/router.ts` (hash routes)
-- `src/store.tsx`: all app state in one React context, persisted to `localStorage`
+- `src/auth.tsx`: `AuthProvider` / `useAuth` (Supabase Auth, or an always-signed-in "local" demo
+  account when Supabase is not configured); `requestSignIn(gate)` sends guests to log in
+- `src/store.tsx`: app state in one React context, persisted to `localStorage` per account
+  (`storageKeys(ns)`); remounted when the account changes
+- `src/pages/Auth.tsx`: log-in / sign-up screen, also shown in place of gated screens (`GATED` in App.tsx)
 - `src/data.ts`: bundled demo outfits/items (offline fallback and seed source), `replaceCatalog()`,
   `assetUrl()` / `photoUrl()` helpers
 - `src/lib/supabase.ts`: Supabase client (null when env vars are unset)
@@ -26,7 +30,8 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 - `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`: domain logic
 - `src/pages/*`, `src/components/*`: screens and shared UI
 - `public/assets/`: bundled photos and icons (plain git files, not LFS)
-- `tests/e2e/`: Playwright tests
+- `tests/e2e/`: Playwright tests on bundled data; `tests/supabase/`: against the real project
+  (catalog, RLS, auth UI, two-account isolation; needs `E2E_*` in `.env.local`)
 
 ## Conventions
 

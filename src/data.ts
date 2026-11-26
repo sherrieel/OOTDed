@@ -904,6 +904,12 @@ export const assetUrl = (file: string) => `${import.meta.env.BASE_URL}assets/${f
 export const photoUrl = (img: string) =>
   /^(data:|blob:|\/|https?:)/.test(img) ? img : assetUrl(img);
 
+/** Replaces the looks published from this browser by the previous account with this account's. */
+export function setMyListings(list: Outfit[]) {
+  for (let i = outfits.length - 1; i >= 0; i--) if (outfits[i].mine) outfits.splice(i, 1);
+  outfits.unshift(...list.filter((l) => !outfits.some((o) => o.id === l.id)));
+}
+
 /** Adds a seller-created look to the top of the marketplace. */
 export function registerOutfit(o: Outfit) {
   outfits.unshift(o);

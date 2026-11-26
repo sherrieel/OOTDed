@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { BIO_MAX, DISPLAY_NAME_MAX, validateProfile, type ProfileEdits } from "../api/profile";
+import { useAuth } from "../auth";
 import { catalogSource, effectiveStatus } from "../data";
 import { usd } from "../commerce";
 import { Header, Icon, ItemRow } from "../components/ui";
 import { fileToAvatar } from "../sell";
 import { saleEarnings } from "../sales";
-import { useStore } from "../store";
+import { storageKeys, useStore } from "../store";
 import { OutfitCard } from "./Discover";
 import { OrderList } from "./Orders";
 import { SalesSection, SaleStatusBadge, SaleThumb } from "./Sales";
@@ -37,12 +39,49 @@ export function Avatar({ size = 72 }: { size?: number }) {
 }
 
 function Settings() {
-  const { profile, setProfile } = useStore();
+  const { profile, setPhoto } = useStore();
+  const { mode, account, saveProfile, signOut } = useAuth();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState<ProfileEdits>(() => ({
+    displayName: profile.displayName,
+    bio: profile.bio,
+    shipFrom: { ...profile.shipFrom },
+  }));
+  const [errors, setErrors] = useState<ReturnType<typeof validateProfile>>({});
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const dirty =
+    form.displayName !== profile.displayName ||
+    form.bio !== profile.bio ||
+    JSON.stringify(form.shipFrom) !== JSON.stringify(profile.shipFrom);
+
+  const edit = (patch: Partial<ProfileEdits>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setResult(null);
+  };
+  const editShip = (patch: Partial<ProfileEdits["shipFrom"]>) =>
+    edit({ shipFrom: { ...form.shipFrom, ...patch } });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const found = validateProfile(form);
+    setErrors(found);
+    if (Object.keys(found).length) {
+      setResult({ ok: false, text: "Check the highlighted fields." });
+      return;
+    }
+    setSaving(true);
+    const error = await saveProfile(form);
+    setSaving(false);
+    setResult(error ? { ok: false, text: error } : { ok: true, text: "Profile saved." });
+  }
+
+  const err = (k: keyof typeof errors) =>
+    errors[k] ? <span className="field-error">{errors[k]}</span> : null;
 
   return (
-    <div className="form settings">
+    <form className="form settings" noValidate onSubmit={save}>
       <div className="photo-setting">
         <Avatar size={72} />
         <label className="btn btn-outline upload-btn">
@@ -54,70 +93,81 @@ function Settings() {
               const f = e.target.files?.[0];
               if (!f) return;
               setBusy(true);
-              setProfile({ photo: await fileToAvatar(f) });
+              setPhoto(await fileToAvatar(f));
               setBusy(false);
             }}
           />
           {busy ? "Saving…" : profile.photo ? "Change photo" : "Upload photo"}
         </label>
         {profile.photo && (
-          <button
-            type="button"
-            className="text-btn"
-            onClick={() => setProfile({ photo: undefined })}
-          >
+          <button type="button" className="text-btn" onClick={() => setPhoto(undefined)}>
             Remove
           </button>
         )}
       </div>
+      <p className="field-hint">Your photo is kept on this device for now.</p>
       <label className="field">
         <span className="field-label">Display name</span>
         <input
-          value={profile.displayName}
-          maxLength={30}
-          onChange={(e) => setProfile({ displayName: e.target.value })}
+          value={form.displayName}
+          maxLength={DISPLAY_NAME_MAX}
+          aria-invalid={!!errors.displayName}
+          onChange={(e) => edit({ displayName: e.target.value })}
         />
+        {err("displayName")}
       </label>
       <label className="field">
         <span className="field-label">Username</span>
-        <input value="@your.closet" disabled readOnly />
+        <input value={`@${profile.username}`} disabled readOnly />
         <span className="field-hint">
-          Your username is shown on every listing and can't be changed in this prototype.
+          Your username is shown on every listing and can’t be changed.
         </span>
       </label>
+      {mode === "supabase" && account && (
+        <label className="field">
+          <span className="field-label">Email</span>
+          <input value={account.email} disabled readOnly />
+        </label>
+      )}
       <label className="field">
         <span className="field-label">Bio</span>
         <textarea
           rows={3}
-          maxLength={160}
-          value={profile.bio}
-          onChange={(e) => setProfile({ bio: e.target.value })}
+          maxLength={BIO_MAX}
+          value={form.bio}
+          onChange={(e) => edit({ bio: e.target.value })}
         />
-        <span className="field-hint">{profile.bio.length}/160</span>
+        <span className="field-hint">
+          {form.bio.length}/{BIO_MAX}
+        </span>
+        {err("bio")}
       </label>
       <h2 className="form-h">Ship-from address</h2>
       <p className="field-hint">
-        Used on your prepaid shipping labels. Only city, state and ZIP are needed.
+        Used on your prepaid shipping labels. Only city, state and ZIP are needed. Shoppers see your
+        city and state; your ZIP code stays private.
       </p>
       <div className="two">
         <label className="field">
           <span className="field-label">City</span>
           <input
-            value={profile.shipFrom.city}
-            onChange={(e) =>
-              setProfile({ shipFrom: { ...profile.shipFrom, city: e.target.value } })
-            }
+            value={form.shipFrom.city}
+            aria-invalid={!!errors.city}
+            onChange={(e) => editShip({ city: e.target.value })}
           />
+          {err("city")}
         </label>
         <label className="field">
           <span className="field-label">State</span>
           <input
-            value={profile.shipFrom.state}
+            value={form.shipFrom.state}
             maxLength={2}
+            aria-invalid={!!errors.state}
             onChange={(e) =>
-              setProfile({ shipFrom: { ...profile.shipFrom, state: e.target.value.toUpperCase() } })
+              editShip({ state: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") })
             }
           />
+          {err("state")}
         </label>
       </div>
       <label className="field">
@@ -125,34 +175,53 @@ function Settings() {
         <input
           inputMode="numeric"
           maxLength={5}
-          value={profile.shipFrom.zip}
-          onChange={(e) =>
-            setProfile({
-              shipFrom: { ...profile.shipFrom, zip: e.target.value.replace(/\D/g, "") },
-            })
-          }
+          value={form.shipFrom.zip}
+          aria-invalid={!!errors.zip}
+          onChange={(e) => editShip({ zip: e.target.value.replace(/\D/g, "") })}
         />
+        {err("zip")}
       </label>
+      {result && (
+        <div className={`notice ${result.ok ? "" : "error"}`} role={result.ok ? "status" : "alert"}>
+          <strong>{result.ok ? "Saved" : "Couldn’t save your profile"}</strong>
+          {!result.ok || result.text !== "Profile saved." ? <p>{result.text}</p> : null}
+        </div>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={saving || !dirty}>
+        {saving ? "Saving…" : "Save profile"}
+      </button>
+
+      {mode === "supabase" && (
+        <>
+          <h2 className="form-h">Account</h2>
+          <button type="button" className="btn btn-outline" onClick={() => void signOut()}>
+            Log out
+          </button>
+        </>
+      )}
+
       <h2 className="form-h">Prototype data</h2>
       <p className="field-hint">
         {catalogSource === "supabase"
-          ? "Looks for sale come from the OOTDed database. Your own listings, saves, bag, orders and sales still live in this browser only."
+          ? "Looks for sale and your profile are stored in the OOTDed database. Your own listings, saves, moodboards, bag, orders and sales are still kept in this browser, separately for each account."
           : "Everything lives in this browser only."}{" "}
-        Resetting clears your listings, saves, bag, orders and sales, and restores the sample sale.
+        Resetting clears this account’s listings, saves, bag, orders and sales on this device.
       </p>
       <button
         type="button"
         className="btn btn-outline"
         onClick={() => {
           if (!confirm) return setConfirm(true);
-          localStorage.removeItem("ootded:v1");
+          const keys = storageKeys(mode === "local" ? "local" : (account?.userId ?? "guest"));
+          localStorage.removeItem(keys.main);
+          localStorage.removeItem(keys.draft);
           window.location.hash = "#/";
           window.location.reload();
         }}
       >
         {confirm ? "Tap again to reset everything" : "Reset prototype data"}
       </button>
-    </div>
+    </form>
   );
 }
 
@@ -196,7 +265,7 @@ export function Profile({ tab }: { tab?: string }) {
           <Avatar size={72} />
           <div>
             <h1>{profile.displayName || "Your Closet"}</h1>
-            <span className="item-meta">@your.closet</span>
+            <span className="item-meta">@{profile.username}</span>
           </div>
         </div>
         <p className="bio">{profile.bio || "Add a short bio in Settings."}</p>

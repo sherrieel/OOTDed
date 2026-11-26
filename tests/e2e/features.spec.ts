@@ -42,6 +42,8 @@ test("profile display name edits persist", async ({ page }) => {
   await page.goto("/#/profile/settings");
   const name = page.getByRole("textbox", { name: "Display name" });
   await name.fill("Test Closet");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Test Closet" })).toBeVisible();
 });
@@ -66,4 +68,23 @@ test("checkout is clearly labelled as a simulation", async ({ page }) => {
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await expect(page.getByText(/Payments are simulated/)).toBeVisible();
   await expect(page.getByText("Demo", { exact: true })).toBeVisible();
+});
+
+test("offline demo: always signed in as the local closet, login explains accounts", async ({
+  page,
+}) => {
+  await page.goto("/#/profile");
+  await expect(page.getByText("@your.closet")).toBeVisible();
+  await page.goto("/#/login");
+  await expect(page.getByText("Accounts need a Supabase connection")).toBeVisible();
+});
+
+test("profile form validates the ship-from address", async ({ page }) => {
+  await page.goto("/#/profile/settings");
+  await page.getByRole("textbox", { name: "State" }).fill("M");
+  await page.getByRole("textbox", { name: "ZIP code" }).fill("481");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("alert")).toContainText("Check the highlighted fields.");
+  await expect(page.getByText("Use the 2-letter state code, e.g. MI.")).toBeVisible();
+  await expect(page.getByText("Enter a 5-digit ZIP code.")).toBeVisible();
 });

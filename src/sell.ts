@@ -394,7 +394,11 @@ export const flawText = (i: DraftItem) =>
     : `${i.flawTypes.join(", ")}. ${i.flawNote.trim()}`;
 
 /** Turns the draft into a real look + listings that the rest of the app understands. */
-export function buildOutfit(d: Draft, id: string): Outfit {
+export function buildOutfit(
+  d: Draft,
+  id: string,
+  seller: { username: string; location: string },
+): Outfit {
   const items = selected(d);
   const photoMode = d.mode === "products";
   const listed: Item[] = items.map((i, n) => ({
@@ -421,8 +425,8 @@ export function buildOutfit(d: Draft, id: string): Outfit {
   return {
     id,
     image: photoMode ? items[0].photo! : d.outfitPhoto!,
-    seller: "@your.closet",
-    location: "United States",
+    seller: `@${seller.username}`,
+    location: seller.location || "United States",
     rating: 0,
     sales: 0,
     reply: "New to OOTDed",

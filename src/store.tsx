@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { outfits, registerOutfit, type Outfit } from "./data";
+import { registerOutfit, setMyListings, type Outfit } from "./data";
 import { newDraft, type Draft } from "./sell";
 import { emptyAddress, type Address, type Order } from "./commerce";
 import { SAMPLE_BUYERS, makeSale, seedSales, type Sale } from "./sales";
 import { effectiveStatus } from "./data";
 import { newFilters, newSearch, type ArrayKey, type Filters, type SearchState } from "./search";
+import type { Account } from "./api/profile";
+import type { Gate } from "./auth";
 
 type SearchPatch = Omit<Partial<SearchState>, "filters"> & { filters?: Partial<Filters> };
 
@@ -49,8 +51,11 @@ interface Store {
   createBoard: (name: string) => string;
   deleteBoard: (id: string) => void;
   toggleBoardMember: (boardId: string, kind: "outfit" | "item", id: string) => void;
+  /** The signed-in account's profile, plus the profile photo kept in this browser. */
   profile: Profile;
-  setProfile: (patch: Partial<Profile>) => void;
+  setPhoto: (photo: string | undefined) => void;
+  /** False for guests: saving, selling and profile pages need an account. */
+  signedIn: boolean;
   sales: Sale[];
   updateSale: (id: string, fn: (s: Sale) => Sale) => void;
   /** Simulates a buyer purchasing one of your available pieces. Returns false if there is nothing to sell. */
@@ -64,14 +69,16 @@ export interface Board {
   items: string[];
 }
 export interface Profile {
+  username: string;
   displayName: string;
   bio: string;
   photo?: string;
   shipFrom: { city: string; state: string; zip: string };
 }
-export const defaultProfile: Profile = {
-  displayName: "Your Closet",
-  bio: "Rewearing is the new wearing. Everything here is lightly worn and honestly described.",
+const guestProfile: Profile = {
+  username: "guest",
+  displayName: "",
+  bio: "",
   shipFrom: { city: "", state: "", zip: "" },
 };
 const defaultBoards = (): Board[] =>
@@ -84,7 +91,16 @@ const defaultBoards = (): Board[] =>
 
 const Ctx = createContext<Store | null>(null);
 
-const KEY = "ootded:v1";
+/**
+ * Browser storage keys. Each account gets its own copy of everything stored in the browser, so
+ * people sharing a device never see each other's saves, listings or orders. The offline demo
+ * ("local") keeps the original keys so existing prototype data still loads.
+ */
+export const storageKeys = (ns: string) =>
+  ns === "local"
+    ? { main: "ootded:v1", draft: "ootded:draft" }
+    : { main: `ootded:v1:${ns}`, draft: `ootded:draft:${ns}` };
+
 interface Persisted {
   savedOutfits: string[];
   savedItems: string[];
@@ -96,28 +112,28 @@ interface Persisted {
   address: Address;
   paymentId: string;
   boards: Board[];
-  profile: Profile;
+  /** Only the photo is kept here; the rest of the profile belongs to the account. */
+  profile: { photo?: string };
   sales: Sale[];
   occasion: string;
   search: SearchState;
 }
-function load(): Partial<Persisted> {
+function load(key: string): Partial<Persisted> {
+  let saved: Partial<Persisted> = {};
   try {
-    const saved: Partial<Persisted> = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    // Published looks live in the shared marketplace data, so restore them before first render.
-    saved.listings?.forEach((l) => outfits.some((o) => o.id === l.id) || outfits.unshift(l));
-    return saved;
+    saved = JSON.parse(localStorage.getItem(key) ?? "{}");
   } catch {
-    return {};
+    /* ignore corrupt storage */
   }
+  // This account's published looks join the shared marketplace data before first render.
+  setMyListings(saved.listings ?? []);
+  return saved;
 }
-const restored = load();
 
-const DRAFT_KEY = "ootded:draft";
 /** The listing draft is kept separately (it holds photos) and dropped once it has been published. */
-function loadDraft(): Draft {
+function loadDraft(key: string): Draft {
   try {
-    const d: Draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+    const d: Draft = JSON.parse(localStorage.getItem(key) ?? "null");
     if (d && !d.publishedId) return { ...newDraft(), ...d, scanning: false };
   } catch {
     /* ignore a corrupt draft */
@@ -131,7 +147,21 @@ const toggle = (set: Set<string>, id: string) => {
   return next;
 };
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({
+  children,
+  ns,
+  account,
+  onAuthRequired,
+}: {
+  children: ReactNode;
+  /** Storage namespace: "local", "guest" or the account's user id. Remount the provider (key) when it changes. */
+  ns: string;
+  account: Account | null;
+  onAuthRequired: (gate: Gate) => void;
+}) {
+  const [keys] = useState(() => storageKeys(ns));
+  const [restored] = useState(() => load(keys.main));
+  const signedIn = account !== null;
   const [occasion, setOccasion] = useState(restored.occasion ?? "For You");
   const [savedOutfits, setSavedOutfits] = useState<Set<string>>(new Set(restored.savedOutfits));
   const [savedItems, setSavedItems] = useState<Set<string>>(new Set(restored.savedItems));
@@ -146,13 +176,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     restored.recents ?? ["Satin dress", "Sézane", "Birthday"],
   );
 
-  const [draft, setDraftState] = useState<Draft>(loadDraft);
+  const [draft, setDraftState] = useState<Draft>(() => loadDraft(keys.draft));
   const [orders, setOrders] = useState<Order[]>(restored.orders ?? []);
   const [address, setAddressState] = useState<Address>(restored.address ?? emptyAddress);
   const [paymentId, setPaymentIdState] = useState<string>(restored.paymentId ?? "visa");
   const [boards, setBoards] = useState<Board[]>(restored.boards ?? defaultBoards());
-  const [profile, setProfileState] = useState<Profile>(restored.profile ?? defaultProfile);
-  const [sales, setSales] = useState<Sale[]>(restored.sales ?? seedSales());
+  const [photo, setPhoto] = useState<string | undefined>(restored.profile?.photo);
+  const profile: Profile = account
+    ? {
+        username: account.username,
+        displayName: account.displayName,
+        bio: account.bio,
+        shipFrom: account.shipFrom,
+        photo,
+      }
+    : guestProfile;
+  // The labelled sample sale demos the seller flow offline; real accounts start with no sales.
+  const [sales, setSales] = useState<Sale[]>(restored.sales ?? (ns === "local" ? seedSales() : []));
   const [listings, setListings] = useState<Outfit[]>(restored.listings ?? []);
 
   useEffect(() => {
@@ -167,13 +207,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       address,
       paymentId,
       boards,
-      profile,
+      profile: { photo },
       sales,
       occasion,
       search,
     };
     try {
-      localStorage.setItem(KEY, JSON.stringify(data));
+      localStorage.setItem(keys.main, JSON.stringify(data));
     } catch {
       /* storage full or unavailable: keep working in memory */
     }
@@ -188,17 +228,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     address,
     paymentId,
     boards,
-    profile,
+    photo,
     sales,
+    keys,
   ]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      localStorage.setItem(keys.draft, JSON.stringify(draft));
     } catch {
       /* photos can exceed storage; the draft then lives in memory only */
     }
-  }, [draft]);
+  }, [draft, keys]);
 
   const patchFilters = (fn: (f: SearchState["filters"]) => SearchState["filters"]) =>
     setSearch((s) => ({ ...s, filters: fn(s.filters) }));
@@ -209,11 +250,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     savedOutfits,
     savedItems,
     toggleOutfit: (id) => {
+      if (!signedIn) return onAuthRequired("save");
       if (savedOutfits.has(id))
         setBoards((bs) => bs.map((b) => ({ ...b, outfits: b.outfits.filter((x) => x !== id) })));
       setSavedOutfits((s) => toggle(s, id));
     },
     toggleItem: (id) => {
+      if (!signedIn) return onAuthRequired("save");
       if (savedItems.has(id))
         setBoards((bs) => bs.map((b) => ({ ...b, items: b.items.filter((x) => x !== id) })));
       setSavedItems((s) => toggle(s, id));
@@ -276,7 +319,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       ),
     profile,
-    setProfile: (patch) => setProfileState((p) => ({ ...p, ...patch })),
+    setPhoto,
+    signedIn,
     sales,
     updateSale: (id, fn) => setSales((list) => list.map((s) => (s.id === id ? fn(s) : s))),
     simulateSale: () => {

@@ -6,10 +6,11 @@ tag each piece in it, and every tagged piece becomes a listing that shoppers can
 SI 535 final project. This is a standalone React + Vite web app. It started as a Figma Make
 prototype but no longer depends on Figma in any way.
 
-> **Project status: Phase 1 (Supabase database).** The marketplace catalog (looks, pieces and
-> sellers) is stored in Supabase Postgres, protected by row-level security. Your own listings,
-> saves, profile edits, bag, orders and sales still live in the browser until sign-in arrives in
-> Phase 2; see [Roadmap](#roadmap).
+> **Project status: Phase 2 (accounts).** The marketplace catalog and user profiles are stored in
+> Supabase, protected by row-level security, and people sign up, log in and log out with Supabase
+> Auth. Guests can browse and search; selling, saving and the profile need an account. Listings,
+> saves, moodboards, the bag, orders and sales are still kept in the browser (separately for each
+> account) until later phases move them to the database; see [Roadmap](#roadmap).
 
 ## Tech stack
 
@@ -21,6 +22,7 @@ prototype but no longer depends on Figma in any way.
 | Fonts        | DM Sans and Bodoni Moda, self-hosted via `@fontsource-variable`    |
 | Routing      | Small hash router (`src/router.ts`), e.g. `#/outfit/sofia`         |
 | Database     | Supabase (Postgres + row-level security) via `@supabase/supabase-js` |
+| Accounts     | Supabase Auth (email + password), sessions kept in the browser     |
 | State        | React context (`src/store.tsx`); personal data in `localStorage`   |
 | Tests        | Playwright end-to-end tests (`tests/e2e`)                          |
 
@@ -58,7 +60,8 @@ pnpm dev
 Then open <http://localhost:5173>. To use a different port, set `PORT`, e.g. `PORT=3000 pnpm dev`.
 
 Without Supabase settings the app runs on its bundled demo data, which is handy for working
-offline. To use the real database, set up Supabase as described next.
+offline: you are then always signed in as a local demo account (`@your.closet`). To use the
+real database and real accounts, set up Supabase as described next.
 
 ## Supabase setup
 
@@ -69,7 +72,14 @@ offline. To use the real database, set up Supabase as described next.
    tables, the row-level security policies and the table privileges.
 3. Open another new query, paste the whole of `supabase/seed.sql` and click **Run**. This loads
    the 12 demo sellers, 12 looks and 34 pieces. It is safe to run again: it resets the demo data.
-4. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
+4. Open another new query, paste the whole of
+   `supabase/migrations/20261127000000_auth_profiles.sql` and click **Run**. This creates each new
+   user's profile automatically at sign-up and makes usernames permanent.
+5. **Turn off email confirmation** (for the class demo, so new accounts can log in straight
+   away): **Authentication → Sign In / Providers → Email**, switch off **Confirm email**, and
+   click **Save**. With it on, new users must click a link in a confirmation email before they
+   can log in, and the app tells them so.
+6. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
 
    ```bash
    cp .env.example .env.local
@@ -80,13 +90,29 @@ offline. To use the real database, set up Supabase as described next.
    VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-5. Restart `pnpm dev`. The feed now loads from the database.
+7. Restart `pnpm dev`. The feed now loads from the database and you can create an account.
 
 **About the keys.** The publishable key is public by design: it is built into the JavaScript
 that every visitor downloads, and what it can do is limited by the row-level security policies.
 `.env.local` is still git-ignored so each developer can point at their own project. Never put
 the **secret** key (`sb_secret_...` / `service_role`) or the database password in a `VITE_`
 variable, in the repository or in chat.
+
+**Accounts.**
+
+- **Sign-up** asks for a username (3–30 lowercase letters, numbers, dots or underscores; shown as
+  `@username` and permanent), an optional display name, an email and a password (8+ characters).
+  A database trigger creates the public profile and the private profile row.
+- **Sessions** are kept in the browser and refreshed automatically, so you stay logged in across
+  reloads until you choose **Profile → Settings → Log out**.
+- **Guests** can browse looks, open products, search and filter. **Sell**, **Saved**,
+  **Profile** and the save (bookmark) buttons show the log-in screen instead, and after logging
+  in you return to where you were.
+- **Profile → Settings** edits the display name, bio and ship-from address, saved to the database
+  with **Save profile**. Shoppers see your city and state; the ZIP code is private. The profile
+  photo is kept on the device until photo uploads arrive in Phase 3.
+- Data still kept in the browser (listings, saves, moodboards, bag, orders, sales) is stored
+  separately for each account, so people sharing a device never see each other's.
 
 **Database layout.** `profiles` (public seller profile) and `profile_private` (ship-from
 address), `outfits` (a shared outfit photo) and `items` (each tagged piece, with price, size,
@@ -140,12 +166,31 @@ or `pnpm preview`. There are two groups:
   saving a look, editing the profile, starting the sell flow, and the clearly labelled
   simulated checkout.
 - **`supabase`** (runs only when `.env.local` is set up, `tests/supabase`): builds against your
-  project and checks that the database catalog matches the bundled demo data field for field,
-  that the screens work on database data, that a retry screen appears if the database can't be
-  reached, and that row-level security holds: anonymous visitors can read the catalog but cannot
-  create, change or delete listings, change seller ratings, or read or write anyone's saves,
-  moodboards or private details. These tests only read data; every write they attempt must be
-  refused.
+  project and checks:
+  - the database catalog matches the bundled demo data field for field, the screens work on
+    database data, and a retry screen appears if the database can't be reached;
+  - anonymous visitors can read the catalog but cannot create, change or delete listings, change
+    seller ratings, or read or write anyone's saves, moodboards or private details;
+  - accounts, on a phone-sized screen: guests are asked to log in for selling, saving and the
+    profile; sign-up, staying logged in across reloads, log-out and log-in; clear messages for
+    invalid input, a taken username, an existing email and a wrong password; profile edits
+    saved to the account; two accounts on one device not seeing each other's saves;
+  - **two real accounts (A and B)**: each can read and change its own profile, private
+    ship-from details, saved items, moodboards and listings, while every attempt by B to read or
+    change A's data is refused or matches nothing, and A then confirms nothing changed. Nobody
+    can change usernames, seller ratings or sales counts, or list under someone else's name.
+
+  The account tests need two test accounts. Add these to `.env.local` (any addresses you like;
+  the accounts are created on the first run and reused, and need email confirmation turned off):
+
+  ```text
+  E2E_USER_A_EMAIL=ootded.e2e.a@example.com
+  E2E_USER_B_EMAIL=ootded.e2e.b@example.com
+  E2E_PASSWORD=<a long random password>
+  ```
+
+  Each run also creates one brand-new account (`e2e_<random>`) to test sign-up. You can delete
+  old test accounts in **Authentication → Users**; their profiles are removed with them.
 
 ## Deploying
 
@@ -172,7 +217,9 @@ src/
   main.tsx            Entry point
   App.tsx             Screen switcher and bottom navigation
   router.ts           Hash router
-  store.tsx           App state (saved items, bag, listings, profile, ...) + localStorage
+  auth.tsx            Accounts: Supabase Auth (or the offline demo account), log-in prompts
+  store.tsx           App state (saved items, bag, listings, ...), stored per account
+  api/profile.ts      Loads and saves the signed-in user's profile
   data.ts             Bundled demo outfits/items (offline data + seed source), asset URL helpers
   lib/supabase.ts     Supabase client (null when not configured)
   api/catalog.ts      Loads the catalog from Supabase at startup
@@ -181,11 +228,11 @@ src/
   sell.ts             Listing draft, photo processing, validation
   commerce.ts         Bag, shipping and checkout helpers (simulated payments)
   sales.ts            Seller-side sales (simulated)
-  pages/              One component per screen
+  pages/              One component per screen (Auth.tsx: log-in and sign-up)
   components/         Shared UI pieces
   *.css               Styles for each area of the app
 supabase/
-  migrations/         Schema, row-level security policies and privileges
+  migrations/         Schema, row-level security policies, privileges, sign-up trigger
   seed.sql            Demo catalog (generated by scripts/generate-seed.ts)
 scripts/generate-seed.ts
 tests/e2e/            Playwright tests on bundled data
@@ -198,10 +245,10 @@ tests/supabase/       Playwright tests against the Supabase project
 | ----------------------------------------- | --------------------------------------------------- |
 | Discover feed, outfit and product pages   | Working, loaded from the Supabase database          |
 | Search, filters, sorting                  | Working, in the browser over the loaded catalog     |
-| Saved looks and items, moodboards         | Working, stored in this browser only                |
-| Selling: photo upload, tagging, details   | Working, stored in this browser only                |
-| Profile editing                           | Working, stored in this browser only                |
-| User accounts and login                   | Not yet built (Phase 2)                             |
+| Saved looks and items, moodboards         | Working, per account, stored in this browser        |
+| Selling: photo upload, tagging, details   | Working, per account, stored in this browser        |
+| User accounts: sign-up, log-in, log-out   | Working, Supabase Auth                               |
+| Profile editing                           | Working, stored in the database (photo: on device)  |
 | "AI" piece detection when selling         | **Simulated**: preset tag positions + colour sampling |
 | Checkout and payments                     | **Simulated** and labelled "Demo"; no card data is collected |
 | Orders, sales and shipping tracking       | **Simulated**                                       |
@@ -214,8 +261,8 @@ Use **Profile → Settings → Reset prototype data** to clear everything stored
    base-path-safe asset URLs, images stored directly in git, test suite.
 2. **Phase 1, Supabase database (done):** tables for profiles, outfits, items, photos, saves
    and moodboards with row-level security; demo seed; catalog loaded from the database.
-3. **Phase 2, authentication:** sign-up, log-in and log-out with Supabase Auth; protected
-   screens.
+3. **Phase 2, authentication (done):** sign-up, log-in and log-out with Supabase Auth;
+   profiles in the database; protected screens; per-account browser data.
 4. **Phase 3, listings and photo uploads:** listings and outfit photos stored in Supabase Storage.
 5. **Phase 4, discovery and search** from the database.
 6. **Phase 5, saved items and moodboards** per user.
