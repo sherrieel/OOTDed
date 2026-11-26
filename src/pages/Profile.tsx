@@ -40,7 +40,14 @@ export function Avatar({ size = 72 }: { size?: number }) {
 
 function Settings() {
   const { profile, setPhoto } = useStore();
-  const { mode, account, saveProfile, signOut } = useAuth();
+  const { mode, account, saveProfile, saveAvatar, signOut } = useAuth();
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  async function changePhoto(next: string | undefined) {
+    setPhotoError(null);
+    if (mode === "local") return setPhoto(next);
+    const error = await saveAvatar(next ?? null);
+    if (error) setPhotoError(error);
+  }
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<ProfileEdits>(() => ({
@@ -93,19 +100,38 @@ function Settings() {
               const f = e.target.files?.[0];
               if (!f) return;
               setBusy(true);
-              setPhoto(await fileToAvatar(f));
+              try {
+                await changePhoto(await fileToAvatar(f));
+              } catch {
+                setPhotoError("That file couldn’t be read as an image. Try a JPEG or PNG.");
+              }
               setBusy(false);
+              e.target.value = "";
             }}
           />
           {busy ? "Saving…" : profile.photo ? "Change photo" : "Upload photo"}
         </label>
         {profile.photo && (
-          <button type="button" className="text-btn" onClick={() => setPhoto(undefined)}>
+          <button
+            type="button"
+            className="text-btn"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await changePhoto(undefined);
+              setBusy(false);
+            }}
+          >
             Remove
           </button>
         )}
       </div>
-      <p className="field-hint">Your photo is kept on this device for now.</p>
+      {photoError && (
+        <div className="notice error" role="alert">
+          <strong>Couldn’t update your photo</strong>
+          <p>{photoError}</p>
+        </div>
+      )}
       <label className="field">
         <span className="field-label">Display name</span>
         <input

@@ -25,7 +25,9 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
   `assetUrl()` / `photoUrl()` helpers
 - `src/lib/supabase.ts`: Supabase client (null when env vars are unset)
 - `src/api/`: data layer; `catalog.ts` loads the catalog at startup (`src/main.tsx`),
-  `catalogMapping.ts` maps rows onto the existing `Outfit` / `Item` types
+  `catalogMapping.ts` maps rows onto the existing `Outfit` / `Item` types, `listings.ts`
+  publishes a Sell draft (Storage uploads + outfit/items/item_photos rows, rolled back on failure),
+  `photos.ts` uploads to the public `photos` bucket under `<user id>/`, `profile.ts` profile + avatar
 - `supabase/migrations/`: schema + RLS (applied via the SQL Editor); `supabase/seed.sql` generated
 - `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`: domain logic
 - `src/pages/*`, `src/components/*`: screens and shared UI
@@ -44,6 +46,8 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 - Never hard-code `/assets/...`: use `assetUrl(file)` from `src/data.ts` (or
   `import.meta.env.BASE_URL`) so the app works under a sub-path.
 - Checkout, payments, orders and sales are simulated and must stay clearly labelled as such.
+- Keep it simple: this is a course project. Prefer finishing MVP features over new infrastructure
+  or large test suites; document limitations in README "Known limitations".
 - Never commit `.env.local` or any Supabase secret key / database password. Only the publishable
   key may be used in `VITE_` variables. Every new table needs RLS enabled, explicit policies and
   explicit grants (see the initial migration).

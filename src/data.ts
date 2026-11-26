@@ -38,6 +38,8 @@ export interface Outfit {
   items: Item[];
   styles?: string[];
   mine?: boolean;
+  /** public.profiles id of the seller, for looks loaded from the database. */
+  sellerId?: string;
 }
 
 type ItemArgs = [
@@ -903,6 +905,11 @@ export const assetUrl = (file: string) => `${import.meta.env.BASE_URL}assets/${f
 /** Bundled asset filenames resolve to public/assets; uploaded photos are already URLs. */
 export const photoUrl = (img: string) =>
   /^(data:|blob:|\/|https?:)/.test(img) ? img : assetUrl(img);
+
+/** Marks the signed-in seller's own looks in the database catalog (null for guests). */
+export function setMine(sellerId: string | null) {
+  for (const o of outfits) if (o.sellerId) o.mine = !!sellerId && o.sellerId === sellerId;
+}
 
 /** Replaces the looks published from this browser by the previous account with this account's. */
 export function setMyListings(list: Outfit[]) {

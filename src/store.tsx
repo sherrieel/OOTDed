@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { registerOutfit, setMyListings, type Outfit } from "./data";
+import { outfits, registerOutfit, setMine, setMyListings, type Outfit } from "./data";
 import { newDraft, type Draft } from "./sell";
 import { emptyAddress, type Address, type Order } from "./commerce";
 import { SAMPLE_BUYERS, makeSale, seedSales, type Sale } from "./sales";
@@ -118,15 +118,21 @@ interface Persisted {
   occasion: string;
   search: SearchState;
 }
-function load(key: string): Partial<Persisted> {
+function load(key: string, sellerId: string | null | undefined): Partial<Persisted> {
   let saved: Partial<Persisted> = {};
   try {
     saved = JSON.parse(localStorage.getItem(key) ?? "{}");
   } catch {
     /* ignore corrupt storage */
   }
-  // This account's published looks join the shared marketplace data before first render.
-  setMyListings(saved.listings ?? []);
+  if (sellerId === undefined) {
+    // Offline: this browser's published looks join the marketplace data before first render.
+    setMyListings(saved.listings ?? []);
+  } else {
+    // With Supabase, listings live in the database: mark the signed-in seller's own looks.
+    setMyListings([]);
+    setMine(sellerId);
+  }
   return saved;
 }
 
@@ -160,7 +166,10 @@ export function StoreProvider({
   onAuthRequired: (gate: Gate) => void;
 }) {
   const [keys] = useState(() => storageKeys(ns));
-  const [restored] = useState(() => load(keys.main));
+  const online = ns !== "local";
+  const [restored] = useState(() =>
+    load(keys.main, online ? (account?.profileId ?? null) : undefined),
+  );
   const signedIn = account !== null;
   const [occasion, setOccasion] = useState(restored.occasion ?? "For You");
   const [savedOutfits, setSavedOutfits] = useState<Set<string>>(new Set(restored.savedOutfits));
@@ -188,12 +197,14 @@ export function StoreProvider({
         displayName: account.displayName,
         bio: account.bio,
         shipFrom: account.shipFrom,
-        photo,
+        photo: online ? account.avatarUrl : photo,
       }
     : guestProfile;
   // The labelled sample sale demos the seller flow offline; real accounts start with no sales.
   const [sales, setSales] = useState<Sale[]>(restored.sales ?? (ns === "local" ? seedSales() : []));
-  const [listings, setListings] = useState<Outfit[]>(restored.listings ?? []);
+  const [listings, setListings] = useState<Outfit[]>(() =>
+    online ? outfits.filter((o) => o.mine) : (restored.listings ?? []),
+  );
 
   useEffect(() => {
     const data: Persisted = {
@@ -202,7 +213,8 @@ export function StoreProvider({
       bag,
       purchased: [...purchased],
       recents,
-      listings,
+      // Online, listings are in the database; only offline looks are kept in the browser.
+      listings: online ? [] : listings,
       orders,
       address,
       paymentId,

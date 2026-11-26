@@ -24,7 +24,7 @@ test("the database catalog matches the bundled demo data, field for field", asyn
     const { items: wantItems, ...wantLook } = want;
     const { items: gotItems, ...gotLook } = got;
     // Bundled looks keep their styles in search.ts's styleMap; the database stores them per look.
-    expect(gotLook).toEqual({ ...wantLook, styles: styleMap[want.id] });
+    expect(gotLook).toEqual({ ...wantLook, styles: styleMap[want.id], sellerId: gotLook.sellerId });
     expect(gotItems.map((i) => i.id)).toEqual(wantItems.map((i) => i.id));
     for (const [k, wi] of wantItems.entries()) {
       const { category, color, days, untagged, photos, ...gi } = gotItems[k];

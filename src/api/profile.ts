@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { photoPath, removePhotos, uploadPhoto } from "./photos";
 
 export interface ShipFrom {
   city: string;
@@ -16,6 +17,8 @@ export interface Account {
   username: string;
   displayName: string;
   bio: string;
+  /** Public URL of the profile photo in Storage (Supabase mode only). */
+  avatarUrl?: string;
   shipFrom: ShipFrom;
 }
 
@@ -51,7 +54,7 @@ export async function fetchAccount(userId: string, email: string): Promise<Accou
   if (!supabase) throw new Error("Supabase is not configured");
   const { data: p, error } = await supabase
     .from("profiles")
-    .select("id, username, display_name, bio")
+    .select("id, username, display_name, bio, avatar_url")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new Error(error.message || NETWORK);
@@ -69,6 +72,7 @@ export async function fetchAccount(userId: string, email: string): Promise<Accou
     username: p.username,
     displayName: p.display_name,
     bio: p.bio,
+    avatarUrl: p.avatar_url ?? undefined,
     shipFrom: {
       city: priv?.ship_from_city ?? "",
       state: priv?.ship_from_state ?? "",
@@ -108,4 +112,37 @@ function friendlyDbError(message: string) {
   if (/JWT|expired/i.test(message)) return "Your session has expired. Log in again.";
   if (/check constraint/i.test(message)) return "Some details aren’t in the expected format.";
   return `Couldn’t save your profile: ${message}`;
+}
+
+/**
+ * Uploads a new profile photo (a data URL) to the user's folder, or removes it (null), and
+ * records it on the profile. Returns the new URL, or throws with a message for the person.
+ */
+export async function saveAvatar(
+  account: Account,
+  photo: string | null,
+): Promise<string | undefined> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const uploaded: string[] = [];
+  try {
+    const url = photo ? await uploadPhoto(photo, account.userId, uploaded) : null;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ avatar_url: url })
+      .eq("id", account.profileId);
+    if (error) throw new Error(error.message);
+    const old = photoPath(account.avatarUrl);
+    if (old) await removePhotos([old]);
+    return url ?? undefined;
+  } catch (e) {
+    await removePhotos(uploaded);
+    const msg = (e as Error).message;
+    throw new Error(
+      /fetch|network/i.test(msg)
+        ? NETWORK
+        : /bucket not found/i.test(msg)
+          ? "Photo storage isn’t set up yet (run the photo_storage SQL migration)."
+          : `Couldn’t save your photo: ${msg}`,
+    );
+  }
 }

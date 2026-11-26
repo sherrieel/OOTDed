@@ -1,6 +1,12 @@
 import type { AuthError, Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { fetchAccount, saveAccount, type Account, type ProfileEdits } from "./api/profile";
+import {
+  fetchAccount,
+  saveAccount,
+  saveAvatar,
+  type Account,
+  type ProfileEdits,
+} from "./api/profile";
 import { BootError, BootSplash } from "./components/Boot";
 import { supabase } from "./lib/supabase";
 
@@ -55,6 +61,8 @@ interface Auth {
   signOut: () => Promise<void>;
   /** Resolves to an error message, or null on success. */
   saveProfile: (edits: ProfileEdits) => Promise<string | null>;
+  /** Uploads (data URL) or removes (null) the profile photo. Resolves to an error message, or null. */
+  saveAvatar: (photo: string | null) => Promise<string | null>;
   /** Set after opening a confirmation link that couldn't log the person in. */
   notice: AuthNotice | null;
   clearNotice: () => void;
@@ -143,6 +151,8 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
     signIn: async () => ({ message: unavailable }),
     resendConfirmation: async () => unavailable,
     signOut: async () => {},
+    // Offline, the photo is kept by the store in this browser.
+    saveAvatar: async () => null,
     notice: null,
     clearNotice: () => {},
     saveProfile: async (edits) => {
@@ -350,6 +360,16 @@ function SupabaseAuthProvider({ children }: { children: ReactNode }) {
       const error = await saveAccount(account, edits);
       if (!error) setAccount({ ...account, ...edits });
       return error;
+    },
+    async saveAvatar(photo) {
+      if (!account) return "Log in to change your photo.";
+      try {
+        const avatarUrl = await saveAvatar(account, photo);
+        setAccount({ ...account, avatarUrl });
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      }
     },
     notice,
     clearNotice: () => setNotice(null),

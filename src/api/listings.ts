@@ -1,0 +1,116 @@
+import type { Outfit } from "../data";
+import { supabase } from "../lib/supabase";
+import { removePhotos, uploadPhoto } from "./photos";
+import { buildOutfit, type Draft } from "../sell";
+import { CATALOG_QUERY, toOutfit, type OutfitRow } from "./catalogMapping";
+import { publicLocation, type Account } from "./profile";
+
+function friendly(message: string) {
+  if (/fetch|network/i.test(message))
+    return "Can’t reach OOTDed right now. Check your connection and try again.";
+  if (/bucket not found/i.test(message))
+    return "Photo storage isn’t set up yet (run the photo_storage SQL migration).";
+  if (/row-level security|JWT|expired/i.test(message))
+    return "Your session has expired. Log in again, then publish.";
+  if (/check constraint|too long/i.test(message))
+    return "Some details are too long or in the wrong format. Shorten them and try again.";
+  return message;
+}
+
+/**
+ * Publishes a draft: uploads its photos to Storage, then creates the look and its pieces in the
+ * database. If any step fails, everything created so far is removed again. Returns the new look
+ * as the app shows it.
+ */
+export async function publishListing(d: Draft, account: Account): Promise<Outfit> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const look = buildOutfit(d, "draft", {
+    username: account.username,
+    location: publicLocation(account.shipFrom),
+  });
+  const uploaded: string[] = [];
+  const urls = new Map<string, Promise<string>>();
+  // The same photo can appear twice (a product photo is also the look's cover); upload it once.
+  const upload = (src: string) => {
+    if (!urls.has(src)) urls.set(src, uploadPhoto(src, account.userId, uploaded));
+    return urls.get(src)!;
+  };
+  let outfitId: string | null = null;
+
+  try {
+    const image = await upload(look.image);
+    const itemPhotos = await Promise.all(
+      look.items.map((i) => Promise.all((i.photos ?? []).map(upload))),
+    );
+
+    const { data: outfit, error: outfitError } = await supabase
+      .from("outfits")
+      .insert({
+        seller_id: account.profileId,
+        image_path: image,
+        caption: look.caption.slice(0, 500),
+        occasion: look.occasion,
+        tags: look.tags,
+        styles: look.styles ?? [],
+        is_tall: look.tall,
+      })
+      .select("id")
+      .single();
+    if (outfitError) throw new Error(outfitError.message);
+    outfitId = outfit.id as string;
+
+    const { data: items, error: itemsError } = await supabase
+      .from("items")
+      .insert(
+        look.items.map((i, position) => ({
+          outfit_id: outfitId,
+          position,
+          name: i.name.slice(0, 80),
+          brand: i.brand.slice(0, 60),
+          size: i.size.slice(0, 30),
+          condition: i.condition,
+          price: i.price,
+          retail: i.retail > 0 ? i.retail : null,
+          status: "available",
+          times_worn: Math.max(0, Math.round(i.worn)),
+          measurements: i.measure,
+          flaws: i.flaws,
+          description: i.desc.slice(0, 1000),
+          category: i.category ?? "Accessories",
+          color: i.color ?? "Neutral",
+          tag_x: Math.min(100, Math.max(0, i.tag[0])),
+          tag_y: Math.min(100, Math.max(0, i.tag[1])),
+          zoom: i.zoom,
+          untagged: !!i.untagged,
+        })),
+      )
+      .select("id, position");
+    if (itemsError) throw new Error(itemsError.message);
+
+    const photoRows = items.flatMap((row) =>
+      itemPhotos[row.position as number].map((path, position) => ({
+        item_id: row.id,
+        path,
+        position,
+      })),
+    );
+    if (photoRows.length) {
+      const { error } = await supabase.from("item_photos").insert(photoRows);
+      if (error) throw new Error(error.message);
+    }
+
+    const { data: saved, error: readError } = await supabase
+      .from("outfits")
+      .select(CATALOG_QUERY)
+      .eq("id", outfitId)
+      .single()
+      .overrideTypes<OutfitRow, { merge: false }>();
+    if (readError) throw new Error(readError.message);
+    return { ...toOutfit(saved), mine: true };
+  } catch (e) {
+    // Best-effort clean-up so a failed publish leaves nothing half-finished behind.
+    if (outfitId) await supabase.from("outfits").delete().eq("id", outfitId);
+    await removePhotos(uploaded);
+    throw new Error(friendly((e as Error).message));
+  }
+}

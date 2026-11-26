@@ -44,6 +44,8 @@ import {
 import { colorSwatch, colors } from "../search";
 import { useStore, type Profile } from "../store";
 import { publicLocation } from "../api/profile";
+import { publishListing } from "../api/listings";
+import { useAuth } from "../auth";
 import "../sell.css";
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -1055,6 +1057,9 @@ function Success({ id, reset }: { id: string; reset: () => void }) {
 
 export function Sell() {
   const { draft: d, setDraft, resetDraft, publish, listings, profile } = useStore();
+  const { mode, account } = useAuth();
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const patch = (p: Partial<Draft>) => setDraft((x) => ({ ...x, ...p }));
   const update = (id: string, p: Partial<DraftItem>) =>
     setDraft((x) => ({
@@ -1099,10 +1104,24 @@ export function Sell() {
     6: "Confirm the information to publish.",
   };
 
-  function publishNow() {
-    const id = `mine${Date.now().toString(36)}`;
-    publish(buildOutfit(d, id, sellerOf(profile)));
-    patch({ publishedId: id });
+  async function publishNow() {
+    setPublishError(null);
+    if (mode === "local" || !account) {
+      const id = `mine${Date.now().toString(36)}`;
+      publish(buildOutfit(d, id, sellerOf(profile)));
+      patch({ publishedId: id });
+      return;
+    }
+    setPublishing(true);
+    try {
+      const look = await publishListing(d, account);
+      publish(look);
+      patch({ publishedId: look.id });
+    } catch (e) {
+      setPublishError((e as Error).message);
+    } finally {
+      setPublishing(false);
+    }
   }
 
   return (
@@ -1143,6 +1162,12 @@ export function Sell() {
         {d.step === 6 && <PreviewStep {...ctx} />}
 
         <div className="sell-actions">
+          {publishError && last && (
+            <div className="notice error" role="alert">
+              <strong>Couldn’t publish your look</strong>
+              <p>{publishError} Your draft is saved; try again.</p>
+            </div>
+          )}
           {!valid && <p className="why">{d.scanning ? "Finding pieces…" : why[d.step]}</p>}
           <div className="sell-actions-row">
             {d.step > 1 && (
@@ -1153,12 +1178,14 @@ export function Sell() {
             <button
               className="btn btn-primary"
               type="button"
-              disabled={!valid || d.scanning}
-              onClick={() => (last ? publishNow() : go(d.step + 1))}
+              disabled={!valid || d.scanning || publishing}
+              onClick={() => (last ? void publishNow() : go(d.step + 1))}
             >
-              {last
-                ? `Publish ${selected(d).length} ${selected(d).length === 1 ? "listing" : "listings"}`
-                : "Continue"}
+              {publishing
+                ? "Publishing…"
+                : last
+                  ? `Publish ${selected(d).length} ${selected(d).length === 1 ? "listing" : "listings"}`
+                  : "Continue"}
             </button>
           </div>
         </div>

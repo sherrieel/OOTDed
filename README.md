@@ -6,11 +6,12 @@ tag each piece in it, and every tagged piece becomes a listing that shoppers can
 SI 535 final project. This is a standalone React + Vite web app. It started as a Figma Make
 prototype but no longer depends on Figma in any way.
 
-> **Project status: Phase 2 (accounts).** The marketplace catalog and user profiles are stored in
-> Supabase, protected by row-level security, and people sign up, log in and log out with Supabase
-> Auth. Guests can browse and search; selling, saving and the profile need an account. Listings,
-> saves, moodboards, the bag, orders and sales are still kept in the browser (separately for each
-> account) until later phases move them to the database; see [Roadmap](#roadmap).
+> **Project status: Phase 3 (listings, photos, OOTD sharing).** The catalog, user profiles and
+> new listings are stored in Supabase and protected by row-level security; photos are uploaded to
+> Supabase Storage; people sign up, log in and log out with Supabase Auth. Guests can browse and
+> search; selling, saving and the profile need an account. Saves, moodboards, the bag and the
+> simulated orders and sales are still kept in the browser (per account). See
+> [Known limitations](#known-limitations) and [Roadmap](#roadmap).
 
 ## Tech stack
 
@@ -83,7 +84,11 @@ real database and real accounts, set up Supabase as described next.
    - **Redirect URLs**: add `http://localhost:5173/**` (and later `https://<your-site>/**`).
 
    Without this, confirmation links point at Supabase's default `http://localhost:3000`.
-6. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
+6. Open another new query, paste the whole of
+   `supabase/migrations/20261128000000_photo_storage.sql` and click **Run**. This creates the
+   public `photos` storage bucket (5 MB per file, JPEG/PNG/WebP) where each user can only upload
+   or delete files in their own folder.
+7. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
 
    ```bash
    cp .env.example .env.local
@@ -94,7 +99,7 @@ real database and real accounts, set up Supabase as described next.
    VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-7. Restart `pnpm dev`. The feed now loads from the database and you can create an account.
+8. Restart `pnpm dev`. The feed now loads from the database and you can create an account.
 
 **About the keys.** The publishable key is public by design: it is built into the JavaScript
 that every visitor downloads, and what it can do is limited by the row-level security policies.
@@ -126,9 +131,21 @@ is reached.
   in you return to where you were.
 - **Profile → Settings** edits the display name, bio and ship-from address, saved to the database
   with **Save profile**. Shoppers see your city and state; the ZIP code is private. The profile
-  photo is kept on the device until photo uploads arrive in Phase 3.
-- Data still kept in the browser (listings, saves, moodboards, bag, orders, sales) is stored
-  separately for each account, so people sharing a device never see each other's.
+  photo is uploaded to Storage as soon as you pick it.
+- Data still kept in the browser (saves, moodboards, bag, orders, sales) is stored separately
+  for each account, so people sharing a device never see each other's.
+
+**Listings and sharing.**
+
+- **Sell** walks through photo, pieces, details, condition, price and preview. **Publish**
+  uploads the outfit photo and any piece photos to the `photos` bucket (in the seller's own
+  folder) and creates the look and one listing per tagged piece in the database. If anything
+  fails, whatever was already created is removed again and the draft is kept, with a message
+  explaining what went wrong.
+- New looks appear at the top of **Discover**, in **Search**, and under **Profile → My Looks /
+  Active Listings** for the seller, on every device. Sellers can't buy their own pieces.
+- **Share this look** on any look opens the phone's share sheet, or copies a link to the look
+  on computers. Anyone with the link can view and shop it, without an account.
 
 **Database layout.** `profiles` (public seller profile) and `profile_private` (ship-from
 address), `outfits` (a shared outfit photo) and `items` (each tagged piece, with price, size,
@@ -187,80 +204,14 @@ or `pnpm preview`. There are two groups:
     database data, and a retry screen appears if the database can't be reached;
   - anonymous visitors can read the catalog but cannot create, change or delete listings, change
     seller ratings, or read or write anyone's saves, moodboards or private details;
-  - accounts, on a phone-sized screen: guests are asked to log in for selling, saving and the
-    profile; log-in, staying logged in across reloads, log-out; clear messages for invalid
-    input, a taken username, an existing email and a wrong password; profile edits saved to the
-    account; two accounts on one device not seeing each other's saves;
-  - sign-up with email confirmation: the "Check your inbox" screen and resending, the
-    confirmation link logging you in on the same device, links opened elsewhere or expired, and
-    logging in before confirming. These tests intercept the email-sending Auth requests in the
-    browser, so **no real accounts are created and no emails are sent**;
-  - **two real accounts (A and B)**: each can read and change its own profile, private
-    ship-from details, saved items, moodboards and listings, while every attempt by B to read or
-    change A's data is refused or matches nothing, and A then confirms nothing changed. Nobody
-    can change usernames, seller ratings or sales counts, or list under someone else's name.
+  - the account screens (guests being asked to log in, the sign-up and confirmation-link flows,
+    with Supabase's email requests intercepted so no real emails are sent).
 
-  The account tests need two **confirmed** test accounts, created once by hand (the tests never
-  sign up real accounts, since that would send email). In the dashboard, open **Authentication →
-  Users → Add user → Create new user** twice, enter each email and the shared password, and tick
-  **Auto Confirm User**. Create them after running the Phase 2 SQL, so the sign-up trigger gives
-  them profiles. Then add the same details to `.env.local`:
-
-  ```text
-  E2E_USER_A_EMAIL=ootded.e2e.a@example.com
-  E2E_USER_B_EMAIL=ootded.e2e.b@example.com
-  E2E_PASSWORD=<the password you gave both accounts>
-  ```
-
-  Without these settings the account tests are skipped. They change only the test accounts' own
-  profiles, and remove the rows they create.
-
-## Deploying
-
-`pnpm build` produces a static site in `dist/` that any static host can serve (Netlify, Vercel,
-GitHub Pages, etc.). Routing uses URL hashes, so no server rewrite rules are needed.
-
-If the site is served from a sub-path rather than the domain root (for example GitHub Pages at
-`https://<user>.github.io/OOTDed/`), set `BASE_PATH` when building:
-
-```bash
-BASE_PATH=/OOTDed/ pnpm build
-```
-
-## Project structure
-
-```text
-index.html            HTML shell
-vite.config.ts        Vite config (React + Tailwind plugins, "@" alias for src/, BASE_PATH)
-playwright.config.ts  End-to-end test config
-public/
-  favicon.png
-  assets/             Bundled outfit photos and icons
-src/
-  main.tsx            Entry point
-  App.tsx             Screen switcher and bottom navigation
-  router.ts           Hash router
-  auth.tsx            Accounts: Supabase Auth (or the offline demo account), log-in prompts
-  store.tsx           App state (saved items, bag, listings, ...), stored per account
-  api/profile.ts      Loads and saves the signed-in user's profile
-  data.ts             Bundled demo outfits/items (offline data + seed source), asset URL helpers
-  lib/supabase.ts     Supabase client (null when not configured)
-  api/catalog.ts      Loads the catalog from Supabase at startup
-  api/catalogMapping.ts  Maps database rows onto the app's Outfit/Item types
-  search.ts           Search, filters and sorting
-  sell.ts             Listing draft, photo processing, validation
-  commerce.ts         Bag, shipping and checkout helpers (simulated payments)
-  sales.ts            Seller-side sales (simulated)
-  pages/              One component per screen (Auth.tsx: log-in and sign-up)
-  components/         Shared UI pieces
-  *.css               Styles for each area of the app
-supabase/
-  migrations/         Schema, row-level security policies, privileges, sign-up trigger
-  seed.sql            Demo catalog (generated by scripts/generate-seed.ts)
-scripts/generate-seed.ts
-tests/e2e/            Playwright tests on bundled data
-tests/supabase/       Playwright tests against the Supabase project
-```
+  Optional, skipped by default: account tests that log in with two real, confirmed test
+  accounts (log-in/log-out, profile saving, and that one user can't read or change another's
+  data). To run them, create two users in **Authentication → Users → Add user** with **Auto
+  Confirm User** ticked, and add `E2E_USER_A_EMAIL`, `E2E_USER_B_EMAIL` and `E2E_PASSWORD` to
+  `.env.local`.
 
 ## What is real and what is simulated
 
@@ -268,15 +219,37 @@ tests/supabase/       Playwright tests against the Supabase project
 | ----------------------------------------- | --------------------------------------------------- |
 | Discover feed, outfit and product pages   | Working, loaded from the Supabase database          |
 | Search, filters, sorting                  | Working, in the browser over the loaded catalog     |
+| Selling: photo upload, tagging, details   | Working, stored in the database + Supabase Storage  |
+| Sharing a look                            | Working (share sheet or copied link)                |
 | Saved looks and items, moodboards         | Working, per account, stored in this browser        |
-| Selling: photo upload, tagging, details   | Working, per account, stored in this browser        |
 | User accounts: sign-up, log-in, log-out   | Working, Supabase Auth                               |
-| Profile editing                           | Working, stored in the database (photo: on device)  |
+| Profile editing, profile photo            | Working, stored in the database + Supabase Storage  |
 | "AI" piece detection when selling         | **Simulated**: preset tag positions + colour sampling |
 | Checkout and payments                     | **Simulated** and labelled "Demo"; no card data is collected |
 | Orders, sales and shipping tracking       | **Simulated**                                       |
 
 Use **Profile → Settings → Reset prototype data** to clear everything stored in your browser.
+
+## Known limitations
+
+This is a course project, deliberately kept simple. Known gaps:
+
+- **Confirmation emails.** Email confirmation is on, using Supabase's built-in email service,
+  which only emails members of your Supabase organization and only a few times an hour. Other
+  people can't finish signing up until an SMTP provider is connected (not set up for this
+  project). For a demo, sign up with an organization member's address, or create accounts in
+  **Authentication → Users → Add user** with **Auto Confirm User** ticked.
+- **Not yet in the database:** saves and moodboards (Phase 5) and changing a piece's
+  availability (Phase 6) are still per account in the browser. Search and filters run in the
+  browser over the loaded catalog.
+- **Simulated by design:** checkout, payments, orders, sales and shipping, and the "AI" piece
+  detection. Buying a piece marks it sold only for the buyer, not in the database.
+- **Listings can't be edited or deleted yet** after publishing (Phase 6).
+- **Testing.** The two-account security tests are optional and were not run for this project.
+  Row-level security was checked for anonymous visitors only; the owner-only rules for
+  signed-in users are in place but untested.
+- **Old browser data.** Looks published before Phase 3 lived only in the browser and are no
+  longer shown.
 
 ## Roadmap
 
@@ -286,7 +259,8 @@ Use **Profile → Settings → Reset prototype data** to clear everything stored
    and moodboards with row-level security; demo seed; catalog loaded from the database.
 3. **Phase 2, authentication (done):** sign-up, log-in and log-out with Supabase Auth;
    profiles in the database; protected screens; per-account browser data.
-4. **Phase 3, listings and photo uploads:** listings and outfit photos stored in Supabase Storage.
+4. **Phase 3, listings, photo uploads and OOTD sharing (done):** looks and pieces published to
+   the database; outfit, piece and profile photos in Supabase Storage; share links.
 5. **Phase 4, discovery and search** from the database.
 6. **Phase 5, saved items and moodboards** per user.
 7. **Phase 6, availability management:** sellers mark items available, reserved, sold or hidden.

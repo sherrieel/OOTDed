@@ -9,7 +9,25 @@ export function OutfitDetail({ id }: { id: string }) {
   const { savedOutfits, toggleOutfit, purchased, applySearch } = useStore();
   const [active, setActive] = useState<string | null>(null);
   const [boards, setBoards] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
   if (!outfit) return <NotFound />;
+
+  /** Shares a link to this look: the phone's share sheet where available, otherwise copy. */
+  async function share() {
+    const url = `${window.location.origin}${window.location.pathname}#/outfit/${outfit!.id}`;
+    const text = `${outfit!.occasion} look by ${outfit!.seller} on OOTDed: shop each piece`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "OOTDed", text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShared("Link copied. Paste it anywhere to share this look.");
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return; // closed the share sheet
+      setShared(`Copy this link to share: ${url}`);
+    }
+  }
 
   const saved = savedOutfits.has(outfit.id);
   const left = outfit.items.filter((i) => effectiveStatus(i, purchased) === "available").length;
@@ -99,10 +117,20 @@ export function OutfitDetail({ id }: { id: string }) {
           >
             {saved ? "Saved to your looks" : "Save this look"}
           </button>
-          {saved && (
-            <button type="button" className="text-btn left" onClick={() => setBoards(true)}>
-              Add to moodboard
+          <div className="look-actions">
+            {saved && (
+              <button type="button" className="text-btn left" onClick={() => setBoards(true)}>
+                Add to moodboard
+              </button>
+            )}
+            <button type="button" className="text-btn left" onClick={() => void share()}>
+              Share this look
             </button>
+          </div>
+          {shared && (
+            <p className="field-hint share-status" role="status">
+              {shared}
+            </p>
           )}
 
           <section className="shop-look">
