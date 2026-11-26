@@ -138,7 +138,9 @@ export function OutfitDetail({ id }: { id: string }) {
               <h2>Shop This Look</h2>
               <span className="item-meta">
                 {left === 0
-                  ? "All pieces sold"
+                  ? outfit.items.every((i) => effectiveStatus(i, purchased) === "sold")
+                    ? "All pieces sold"
+                    : "No pieces available right now"
                   : `${left} of ${outfit.items.length} available · buy each piece separately`}
               </span>
             </div>

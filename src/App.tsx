@@ -13,7 +13,7 @@ import { Sell } from "./pages/Sell";
 import { Saved } from "./pages/Saved";
 import { AuthScreen } from "./pages/Auth";
 import { useRoute, type Route } from "./router";
-import { StoreProvider } from "./store";
+import { StoreProvider, useStore } from "./store";
 import { AuthProvider, requestSignIn, takeReturnTo, useAuth, type Gate } from "./auth";
 import "./detail.css";
 
@@ -28,6 +28,7 @@ const GATED: Partial<Record<Route["name"], Gate>> = {
 function Screen() {
   const route = useRoute();
   const { status, mode } = useAuth();
+  const { syncError, clearSyncError } = useStore();
   const gate = status === "signedOut" ? GATED[route.name] : undefined;
   const authRoute = route.name === "login" || route.name === "signup";
   const active =
@@ -98,6 +99,15 @@ function Screen() {
             />
           )}
         </>
+      )}
+      {syncError && (
+        <div className="notice error sync-toast" role="alert">
+          <strong>That change wasn’t saved</strong>
+          <p>{syncError}</p>
+          <button type="button" className="text-btn left" onClick={clearSyncError}>
+            Dismiss
+          </button>
+        </div>
       )}
       <BottomNav active={active} />
     </div>

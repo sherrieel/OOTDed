@@ -6,12 +6,11 @@ tag each piece in it, and every tagged piece becomes a listing that shoppers can
 SI 535 final project. This is a standalone React + Vite web app. It started as a Figma Make
 prototype but no longer depends on Figma in any way.
 
-> **Project status: Phase 3 (listings, photos, OOTD sharing).** The catalog, user profiles and
-> new listings are stored in Supabase and protected by row-level security; photos are uploaded to
-> Supabase Storage; people sign up, log in and log out with Supabase Auth. Guests can browse and
-> search; selling, saving and the profile need an account. Saves, moodboards, the bag and the
-> simulated orders and sales are still kept in the browser (per account). See
-> [Known limitations](#known-limitations) and [Roadmap](#roadmap).
+> **Project status: all six MVP features are in.** Accounts and profiles, listings with photo
+> uploads, outfit sharing, discovery and search, saved items and moodboards, and seller
+> availability management are stored in Supabase and protected by row-level security. Guests can
+> browse and search; selling, saving and the profile need an account. Checkout, payments, orders
+> and sales are simulated and labelled as such. See [Known limitations](#known-limitations).
 
 ## Tech stack
 
@@ -132,8 +131,11 @@ is reached.
 - **Profile → Settings** edits the display name, bio and ship-from address, saved to the database
   with **Save profile**. Shoppers see your city and state; the ZIP code is private. The profile
   photo is uploaded to Storage as soon as you pick it.
-- Data still kept in the browser (saves, moodboards, bag, orders, sales) is stored separately
-  for each account, so people sharing a device never see each other's.
+- **Saved looks, saved pieces and moodboards** are stored in the database, so they follow the
+  account to any device. New accounts start with four moodboards (Vacation, Graduation,
+  Birthday, Everyday Style). Changes appear instantly; if one can't be saved, a message says so
+  and the screen reloads your saves from the database.
+- The bag and the simulated orders and sales stay in the browser, separately for each account.
 
 **Listings and sharing.**
 
@@ -144,6 +146,10 @@ is reached.
   explaining what went wrong.
 - New looks appear at the top of **Discover**, in **Search**, and under **Profile → My Looks /
   Active Listings** for the seller, on every device. Sellers can't buy their own pieces.
+- **Availability:** under **Profile → Active Listings**, each piece has a status menu:
+  **Available**, **Reserved** (on hold for a buyer, can't be added to a bag) or **Sold**. The
+  change is saved to the database and shown to every shopper. Pieces marked Sold move to a
+  **Marked as sold** list, where they can be set back to Available.
 - **Share this look** on any look opens the phone's share sheet, or copies a link to the look
   on computers. Anyone with the link can view and shop it, without an account.
 
@@ -221,7 +227,8 @@ or `pnpm preview`. There are two groups:
 | Search, filters, sorting                  | Working, in the browser over the loaded catalog     |
 | Selling: photo upload, tagging, details   | Working, stored in the database + Supabase Storage  |
 | Sharing a look                            | Working (share sheet or copied link)                |
-| Saved looks and items, moodboards         | Working, per account, stored in this browser        |
+| Saved looks and items, moodboards         | Working, stored in the database (any device)        |
+| Availability: Available / Reserved / Sold | Working, set by the seller, stored in the database  |
 | User accounts: sign-up, log-in, log-out   | Working, Supabase Auth                               |
 | Profile editing, profile photo            | Working, stored in the database + Supabase Storage  |
 | "AI" piece detection when selling         | **Simulated**: preset tag positions + colour sampling |
@@ -239,12 +246,12 @@ This is a course project, deliberately kept simple. Known gaps:
   people can't finish signing up until an SMTP provider is connected (not set up for this
   project). For a demo, sign up with an organization member's address, or create accounts in
   **Authentication → Users → Add user** with **Auto Confirm User** ticked.
-- **Not yet in the database:** saves and moodboards (Phase 5) and changing a piece's
-  availability (Phase 6) are still per account in the browser. Search and filters run in the
-  browser over the loaded catalog.
+- **Search** and filters run in the browser over the catalog loaded at startup (fine for a
+  class-sized catalog). Other people's new listings and status changes appear after a reload.
 - **Simulated by design:** checkout, payments, orders, sales and shipping, and the "AI" piece
   detection. Buying a piece marks it sold only for the buyer, not in the database.
-- **Listings can't be edited or deleted yet** after publishing (Phase 6).
+- **Listings can't be edited or deleted** after publishing; a seller can mark pieces Sold
+  instead.
 - **Testing.** The two-account security tests are optional and were not run for this project.
   Row-level security was checked for anonymous visitors only; the owner-only rules for
   signed-in users are in place but untested.
@@ -261,10 +268,9 @@ This is a course project, deliberately kept simple. Known gaps:
    profiles in the database; protected screens; per-account browser data.
 4. **Phase 3, listings, photo uploads and OOTD sharing (done):** looks and pieces published to
    the database; outfit, piece and profile photos in Supabase Storage; share links.
-5. **Phase 4, discovery and search** from the database.
-6. **Phase 5, saved items and moodboards** per user.
-7. **Phase 6, availability management:** sellers mark items available, reserved, sold or hidden.
-8. **Phase 7, hardening and deployment.**
+5. **Phase 4, saved items, moodboards and availability (done):** saves and moodboards in the
+   database; sellers set pieces to Available, Reserved or Sold.
+6. **Next: usability testing, UI polish and deployment.**
 
 Checkout, payments and order management stay simulated and clearly labelled; they are outside
 the MVP scope.

@@ -18,7 +18,8 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 - `src/App.tsx`: screen switcher + bottom navigation, driven by `src/router.ts` (hash routes)
 - `src/auth.tsx`: `AuthProvider` / `useAuth` (Supabase Auth, or an always-signed-in "local" demo
   account when Supabase is not configured); `requestSignIn(gate)` sends guests to log in
-- `src/store.tsx`: app state in one React context, persisted to `localStorage` per account
+- `src/store.tsx`: app state in one React context; signed-in saves/moodboards come from Supabase,
+  the rest is persisted to `localStorage` per account
   (`storageKeys(ns)`); remounted when the account changes
 - `src/pages/Auth.tsx`: log-in / sign-up screen, also shown in place of gated screens (`GATED` in App.tsx)
 - `src/data.ts`: bundled demo outfits/items (offline fallback and seed source), `replaceCatalog()`,
@@ -27,7 +28,9 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 - `src/api/`: data layer; `catalog.ts` loads the catalog at startup (`src/main.tsx`),
   `catalogMapping.ts` maps rows onto the existing `Outfit` / `Item` types, `listings.ts`
   publishes a Sell draft (Storage uploads + outfit/items/item_photos rows, rolled back on failure),
-  `photos.ts` uploads to the public `photos` bucket under `<user id>/`, `profile.ts` profile + avatar
+  `photos.ts` uploads to the public `photos` bucket under `<user id>/`, `profile.ts` profile + avatar,
+  `saves.ts` saved looks/pieces, moodboards and seller status changes (store applies changes
+  optimistically and queues these calls in order; failures show `syncError`)
 - `supabase/migrations/`: schema + RLS (applied via the SQL Editor); `supabase/seed.sql` generated
 - `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`: domain logic
 - `src/pages/*`, `src/components/*`: screens and shared UI

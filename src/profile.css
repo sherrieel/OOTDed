@@ -598,3 +598,23 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Seller availability controls (Profile → Active Listings). */
+.listing-hint {
+  margin: 4px 0 2px;
+}
+.row-status select {
+  height: 36px;
+  margin-top: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--ivory);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+.row-status select:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 1px;
+}

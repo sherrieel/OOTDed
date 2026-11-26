@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BIO_MAX, DISPLAY_NAME_MAX, validateProfile, type ProfileEdits } from "../api/profile";
 import { useAuth } from "../auth";
-import { catalogSource, effectiveStatus } from "../data";
+import { catalogSource, effectiveStatus, statusLabel, type Status } from "../data";
 import { usd } from "../commerce";
 import { Header, Icon, ItemRow } from "../components/ui";
 import { fileToAvatar } from "../sell";
@@ -251,6 +251,23 @@ function Settings() {
   );
 }
 
+/** Lets a seller set one of their pieces to Available, Reserved or Sold. */
+function StatusPicker({ id, name, status }: { id: string; name: string; status: Status }) {
+  const { setItemStatus } = useStore();
+  return (
+    <label className="row-status">
+      <span className="sr-only">Status of {name}</span>
+      <select value={status} onChange={(e) => setItemStatus(id, e.target.value as Status)}>
+        {(["available", "reserved", "sold"] as const).map((s) => (
+          <option key={s} value={s}>
+            {statusLabel[s]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function Profile({ tab }: { tab?: string }) {
   const { listings, purchased, orders, sales, profile } = useStore();
   const initial = (SECTIONS.find(([id]) => id === tab)?.[0] ?? "looks") as SectionId;
@@ -263,9 +280,21 @@ export function Profile({ tab }: { tab?: string }) {
       bar.scrollLeft += el.getBoundingClientRect().left - bar.getBoundingClientRect().left - 16;
   }, [active]);
 
-  const activeItems = listings
-    .flatMap((l) => l.items.map((item) => ({ outfit: l, item })))
-    .filter(({ item }) => effectiveStatus(item, purchased) !== "sold");
+  const myItems = listings.flatMap((l) => l.items.map((item) => ({ outfit: l, item })));
+  const activeItems = myItems.filter(({ item }) => effectiveStatus(item, purchased) !== "sold");
+  // Pieces the seller marked Sold themselves (simulated sales are under Sold Items / Sales).
+  const markedSold = myItems.filter(
+    ({ item }) => item.status === "sold" && !purchased.has(item.id),
+  );
+  const listingRow = ({ outfit, item }: (typeof myItems)[number]) => (
+    <ItemRow key={item.id} outfit={outfit} item={item}>
+      <span className="row-earn">
+        <span className="item-meta">You earn</span>
+        <b>{usd(Math.round(item.price * 90) / 100)}</b>
+        <StatusPicker id={item.id} name={item.name} status={item.status} />
+      </span>
+    </ItemRow>
+  );
   const ratings = sales.filter((s) => s.rating).map((s) => s.rating as number);
   const rating = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
   const unread = sales.filter((s) => s.unread).length;
@@ -359,27 +388,36 @@ export function Profile({ tab }: { tab?: string }) {
             </div>
           ))}
 
-        {active === "listings" &&
-          (activeItems.length ? (
-            <div className="item-list">
-              {activeItems.map(({ outfit, item }) => (
-                <ItemRow key={item.id} outfit={outfit} item={item}>
-                  <span className="row-earn">
-                    <span className="item-meta">You earn</span>
-                    <b>{usd(Math.round(item.price * 90) / 100)}</b>
-                  </span>
-                </ItemRow>
-              ))}
-            </div>
-          ) : (
-            <div className="no-results">
-              <h2>No active listings.</h2>
-              <p>Published pieces appear here until they sell.</p>
-              <a className="btn btn-primary" href="#/sell">
-                Sell a look
-              </a>
-            </div>
-          ))}
+        {active === "listings" && (
+          <>
+            {activeItems.length ? (
+              <>
+                <p className="field-hint listing-hint">
+                  Set each piece to Available, Reserved (on hold for a buyer) or Sold. Shoppers see
+                  the change right away.
+                </p>
+                <div className="item-list">{activeItems.map(listingRow)}</div>
+              </>
+            ) : (
+              <div className="no-results">
+                <h2>No active listings.</h2>
+                <p>Published pieces appear here until they sell.</p>
+                <a className="btn btn-primary" href="#/sell">
+                  Sell a look
+                </a>
+              </div>
+            )}
+            {markedSold.length > 0 && (
+              <>
+                <h2 className="form-h">Marked as sold</h2>
+                <p className="field-hint listing-hint">
+                  Sold somewhere else, or by mistake? Set a piece back to Available to relist it.
+                </p>
+                <div className="item-list">{markedSold.map(listingRow)}</div>
+              </>
+            )}
+          </>
+        )}
 
         {active === "sold" &&
           (sales.length ? (

@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { outfits, registerOutfit, setMine, setMyListings, type Outfit } from "./data";
 import { newDraft, type Draft } from "./sell";
 import { emptyAddress, type Address, type Order } from "./commerce";
 import { SAMPLE_BUYERS, makeSale, seedSales, type Sale } from "./sales";
-import { effectiveStatus } from "./data";
+import { effectiveStatus, type Status } from "./data";
+import * as remote from "./api/saves";
 import { newFilters, newSearch, type ArrayKey, type Filters, type SearchState } from "./search";
 import type { Account } from "./api/profile";
 import type { Gate } from "./auth";
@@ -60,6 +61,11 @@ interface Store {
   updateSale: (id: string, fn: (s: Sale) => Sale) => void;
   /** Simulates a buyer purchasing one of your available pieces. Returns false if there is nothing to sell. */
   simulateSale: () => boolean;
+  /** A seller sets one of their pieces to Available, Reserved or Sold. */
+  setItemStatus: (itemId: string, status: Status) => void;
+  /** The last failed database update (shown to the person), if any. */
+  syncError: string | null;
+  clearSyncError: () => void;
 }
 
 export interface Board {
@@ -171,9 +177,15 @@ export function StoreProvider({
     load(keys.main, online ? (account?.profileId ?? null) : undefined),
   );
   const signedIn = account !== null;
+  // Signed in online, saves and moodboards live in the database (loaded below), not the browser.
+  const savesInDb = online && signedIn;
   const [occasion, setOccasion] = useState(restored.occasion ?? "For You");
-  const [savedOutfits, setSavedOutfits] = useState<Set<string>>(new Set(restored.savedOutfits));
-  const [savedItems, setSavedItems] = useState<Set<string>>(new Set(restored.savedItems));
+  const [savedOutfits, setSavedOutfits] = useState<Set<string>>(
+    () => new Set(savesInDb ? [] : restored.savedOutfits),
+  );
+  const [savedItems, setSavedItems] = useState<Set<string>>(
+    () => new Set(savesInDb ? [] : restored.savedItems),
+  );
   const [bag, setBag] = useState<string[]>(restored.bag ?? []);
   const [purchased, setPurchased] = useState<Set<string>>(new Set(restored.purchased));
   const [search, setSearch] = useState<SearchState>(() => ({
@@ -189,7 +201,52 @@ export function StoreProvider({
   const [orders, setOrders] = useState<Order[]>(restored.orders ?? []);
   const [address, setAddressState] = useState<Address>(restored.address ?? emptyAddress);
   const [paymentId, setPaymentIdState] = useState<string>(restored.paymentId ?? "visa");
-  const [boards, setBoards] = useState<Board[]>(restored.boards ?? defaultBoards());
+  const [boards, setBoards] = useState<Board[]>(() =>
+    savesInDb ? [] : (restored.boards ?? defaultBoards()),
+  );
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+
+  // Load this account's saves and moodboards; new accounts get the default moodboards once.
+  useEffect(() => {
+    if (!savesInDb) return;
+    let live = true;
+    (async () => {
+      try {
+        let saves = await remote.fetchSaves();
+        const seededKey = `ootded:boards-seeded:${ns}`;
+        if (!saves.boards.length && !localStorage.getItem(seededKey)) {
+          const defaults = defaultBoards().map((b) => ({ id: crypto.randomUUID(), name: b.name }));
+          await remote.createBoards(defaults);
+          localStorage.setItem(seededKey, "1");
+          saves = await remote.fetchSaves();
+        }
+        if (!live) return;
+        setSavedOutfits(new Set(saves.outfits));
+        setSavedItems(new Set(saves.items));
+        setBoards(saves.boards);
+      } catch (e) {
+        if (live) setSyncError((e as Error).message);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [savesInDb, ns, reload]);
+
+  /**
+   * Runs a database update after the screen has already changed. Updates run one at a time, in
+   * order (a new moodboard must exist before a look is added to it). On failure the saves are
+   * reloaded from the database and the person is told what went wrong.
+   */
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const sync = (work: () => Promise<void>) => {
+    if (!savesInDb) return;
+    queue.current = queue.current.then(work).catch((e: Error) => {
+      setSyncError(e.message);
+      setReload((n) => n + 1);
+    });
+  };
   const [photo, setPhoto] = useState<string | undefined>(restored.profile?.photo);
   const profile: Profile = account
     ? {
@@ -208,8 +265,9 @@ export function StoreProvider({
 
   useEffect(() => {
     const data: Persisted = {
-      savedOutfits: [...savedOutfits],
-      savedItems: [...savedItems],
+      // Online accounts keep these in the database instead.
+      savedOutfits: savesInDb ? [] : [...savedOutfits],
+      savedItems: savesInDb ? [] : [...savedItems],
       bag,
       purchased: [...purchased],
       recents,
@@ -218,7 +276,7 @@ export function StoreProvider({
       orders,
       address,
       paymentId,
-      boards,
+      boards: savesInDb ? [] : boards,
       profile: { photo },
       sales,
       occasion,
@@ -263,15 +321,19 @@ export function StoreProvider({
     savedItems,
     toggleOutfit: (id) => {
       if (!signedIn) return onAuthRequired("save");
-      if (savedOutfits.has(id))
+      const saving = !savedOutfits.has(id);
+      if (!saving)
         setBoards((bs) => bs.map((b) => ({ ...b, outfits: b.outfits.filter((x) => x !== id) })));
       setSavedOutfits((s) => toggle(s, id));
+      sync(() => remote.setSaved("outfit", id, saving));
     },
     toggleItem: (id) => {
       if (!signedIn) return onAuthRequired("save");
-      if (savedItems.has(id))
+      const saving = !savedItems.has(id);
+      if (!saving)
         setBoards((bs) => bs.map((b) => ({ ...b, items: b.items.filter((x) => x !== id) })));
       setSavedItems((s) => toggle(s, id));
+      sync(() => remote.setSaved("item", id, saving));
     },
     bag,
     addToBag: (id) => setBag((b) => (b.includes(id) ? b : [...b, id])),
@@ -314,12 +376,19 @@ export function StoreProvider({
       const clean = name.trim().slice(0, 28);
       const existing = boards.find((b) => b.name.toLowerCase() === clean.toLowerCase());
       if (existing || !clean) return existing?.id ?? "";
-      const id = `b-${Date.now().toString(36)}`;
+      const id = savesInDb ? crypto.randomUUID() : `b-${Date.now().toString(36)}`;
       setBoards((bs) => [...bs, { id, name: clean, outfits: [], items: [] }]);
+      sync(() => remote.createBoards([{ id, name: clean }]));
       return id;
     },
-    deleteBoard: (id) => setBoards((bs) => bs.filter((b) => b.id !== id)),
-    toggleBoardMember: (boardId, kind, id) =>
+    deleteBoard: (id) => {
+      setBoards((bs) => bs.filter((b) => b.id !== id));
+      sync(() => remote.deleteBoard(id));
+    },
+    toggleBoardMember: (boardId, kind, id) => {
+      const board = boards.find((b) => b.id === boardId);
+      const adding = !board?.[kind === "outfit" ? "outfits" : "items"].includes(id);
+      sync(() => remote.setBoardMember(boardId, kind, id, adding));
       setBoards((bs) =>
         bs.map((b) => {
           if (b.id !== boardId) return b;
@@ -329,7 +398,8 @@ export function StoreProvider({
             [key]: b[key].includes(id) ? b[key].filter((x) => x !== id) : [...b[key], id],
           };
         }),
-      ),
+      );
+    },
     profile,
     setPhoto,
     signedIn,
@@ -375,6 +445,24 @@ export function StoreProvider({
       registerOutfit(o);
       setListings((l) => [o, ...l]);
     },
+    setItemStatus: (itemId, status) => {
+      const item = listings.flatMap((l) => l.items).find((i) => i.id === itemId);
+      if (!item || item.status === status) return;
+      const before = item.status;
+      // Items are shared with the marketplace catalog, so every screen sees the change.
+      item.status = status;
+      setListings((l) => [...l]);
+      if (!online) return;
+      queue.current = queue.current
+        .then(() => remote.updateItemStatus(itemId, status))
+        .catch((e: Error) => {
+          item.status = before;
+          setListings((l) => [...l]);
+          setSyncError(e.message);
+        });
+    },
+    syncError,
+    clearSyncError: () => setSyncError(null),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

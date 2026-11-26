@@ -8,8 +8,15 @@ export function OutfitCard({ outfit, note }: { outfit: Outfit; note?: string }) 
   const { savedOutfits, toggleOutfit, purchased } = useStore();
   const total = outfit.items.length;
   const left = outfit.items.filter((i) => effectiveStatus(i, purchased) === "available").length;
+  const allSold = outfit.items.every((i) => effectiveStatus(i, purchased) === "sold");
   const countLabel =
-    left === 0 ? "Sold out" : left === total ? `${total} items` : `${left} of ${total} left`;
+    left === 0
+      ? allSold
+        ? "Sold out"
+        : "On hold"
+      : left === total
+        ? `${total} items`
+        : `${left} of ${total} left`;
   return (
     <article className="outfit-card">
       <div className={`outfit-photo ${outfit.tall ? "is-tall" : "is-short"}`}>

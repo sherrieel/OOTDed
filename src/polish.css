@@ -163,3 +163,17 @@ textarea:focus-visible {
   align-items: center;
   min-height: 44px;
 }
+
+/* A database update that failed in the background (App.tsx). Sits just above the bottom nav. */
+.notice.error.sync-toast {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 16px;
+  max-width: 520px;
+  margin: 0 auto;
+  /* The error tint, laid over a solid background so the page doesn't show through. */
+  background: linear-gradient(rgb(112 44 58 / 6%), rgb(112 44 58 / 6%)), var(--ivory);
+  box-shadow: 0 6px 24px rgb(34 34 34 / 12%);
+}
