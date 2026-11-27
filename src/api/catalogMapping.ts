@@ -44,13 +44,14 @@ export interface OutfitRow {
     rating: number | string;
     sales_count: number;
     reply_note: string;
+    is_demo: boolean;
   } | null;
   items: ItemRow[];
 }
 
 export const CATALOG_QUERY = `
   id, seller_id, image_path, caption, occasion, tags, styles, is_tall, created_at,
-  seller:profiles!outfits_seller_id_fkey ( username, location, rating, sales_count, reply_note ),
+  seller:profiles!outfits_seller_id_fkey ( username, location, rating, sales_count, reply_note, is_demo ),
   items (
     id, position, name, brand, size, condition, price, retail, status, times_worn,
     measurements, flaws, description, category, color, tag_x, tag_y, zoom, untagged, created_at,
@@ -101,6 +102,7 @@ export function toOutfit(row: OutfitRow, now = Date.now()): Outfit {
     tall: row.is_tall,
     styles: row.styles,
     sellerId: row.seller_id,
+    demoSeller: row.seller?.is_demo ?? false,
     items: [...row.items]
       .filter((i) => i.status !== "hidden")
       .sort(byPosition)

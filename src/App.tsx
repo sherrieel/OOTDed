@@ -11,6 +11,7 @@ import { Profile } from "./pages/Profile";
 import { SalePage } from "./pages/Sales";
 import { Sell } from "./pages/Sell";
 import { Saved } from "./pages/Saved";
+import { EditListing } from "./pages/EditListing";
 import { AuthScreen } from "./pages/Auth";
 import { useRoute, type Route } from "./router";
 import { StoreProvider, useStore } from "./store";
@@ -23,6 +24,7 @@ const GATED: Partial<Record<Route["name"], Gate>> = {
   saved: "saved",
   profile: "profile",
   sale: "profile",
+  edit: "profile",
 };
 
 function Screen() {
@@ -42,6 +44,7 @@ function Screen() {
               route.name === "orders" ||
               route.name === "order" ||
               route.name === "sale" ||
+              route.name === "edit" ||
               authRoute
             ? "Profile"
             : "Discover";
@@ -67,6 +70,7 @@ function Screen() {
       sell: "Sell your look",
       profile: "Profile",
       sale: "Sale",
+      edit: "Edit listing",
       login: "Log in",
       signup: "Create account",
     };
@@ -92,6 +96,7 @@ function Screen() {
           {route.name === "sell" && <Sell />}
           {route.name === "profile" && <Profile key={route.id ?? "home"} tab={route.id} />}
           {route.name === "sale" && <SalePage id={route.id} />}
+          {route.name === "edit" && <EditListing key={route.id} id={route.id} />}
           {authRoute && (
             <AuthScreen
               key={route.name}

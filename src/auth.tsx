@@ -4,6 +4,7 @@ import {
   fetchAccount,
   saveAccount,
   saveAvatar,
+  saveStylePrefs,
   type Account,
   type ProfileEdits,
 } from "./api/profile";
@@ -21,7 +22,7 @@ export type AuthMode = "supabase" | "local";
 export type AuthStatus = "loading" | "signedIn" | "signedOut";
 
 /** Why a guest is being asked to log in. */
-export type Gate = "sell" | "saved" | "profile" | "save" | "like" | "comment";
+export type Gate = "sell" | "saved" | "profile" | "save" | "like" | "comment" | "request";
 
 /** Result of a sign-up: an error, a request to confirm the email address, or signed in. */
 export type SignUpResult =
@@ -63,6 +64,8 @@ interface Auth {
   saveProfile: (edits: ProfileEdits) => Promise<string | null>;
   /** Uploads (data URL) or removes (null) the profile photo. Resolves to an error message, or null. */
   saveAvatar: (photo: string | null) => Promise<string | null>;
+  /** Saves the styles the person likes. Resolves to an error message, or null. */
+  saveStylePrefs: (prefs: string[]) => Promise<string | null>;
   /** Set after opening a confirmation link that couldn't log the person in. */
   notice: AuthNotice | null;
   clearNotice: () => void;
@@ -121,6 +124,7 @@ function loadLocalAccount(): Account {
     displayName: "Your Closet",
     bio: "Rewearing is the new wearing. Everything here is lightly worn and honestly described.",
     shipFrom: { city: "", state: "", zip: "" },
+    stylePrefs: [],
   };
   try {
     const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "null");
@@ -153,6 +157,16 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
     signOut: async () => {},
     // Offline, the photo is kept by the store in this browser.
     saveAvatar: async () => null,
+    saveStylePrefs: async (stylePrefs) => {
+      const next = { ...account, stylePrefs };
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+      } catch {
+        return "This browser’s storage is full or unavailable.";
+      }
+      setAccount(next);
+      return null;
+    },
     notice: null,
     clearNotice: () => {},
     saveProfile: async (edits) => {
@@ -370,6 +384,12 @@ function SupabaseAuthProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         return (e as Error).message;
       }
+    },
+    async saveStylePrefs(prefs) {
+      if (!account) return "Log in to save your styles.";
+      const error = await saveStylePrefs(account, prefs);
+      if (!error) setAccount({ ...account, stylePrefs: prefs });
+      return error;
     },
     notice,
     clearNotice: () => setNotice(null),

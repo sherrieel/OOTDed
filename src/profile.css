@@ -602,3 +602,60 @@
   outline: 2px solid var(--wine);
   outline-offset: 1px;
 }
+
+/* Purchase requests (Profile → Requests) and the Edit link on listings. */
+.row-edit {
+  min-height: 36px;
+  font-size: 12px;
+}
+.request-list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+.request-row {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.request-row .item-row {
+  border-bottom: 0;
+  padding-bottom: 8px;
+}
+.request-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.request-pill {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-size: 11px;
+}
+.request-pill.is-pending {
+  border-color: var(--wine);
+  color: var(--wine);
+}
+.request-pill.is-accepted {
+  background: var(--wine);
+  border-color: var(--wine);
+  color: var(--ivory);
+}
+.request-message {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.request-buttons {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+}
+.style-prefs {
+  gap: 8px;
+}
+.style-prefs legend.form-h {
+  width: 100%;
+  margin-bottom: 4px;
+}

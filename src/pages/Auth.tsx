@@ -24,6 +24,10 @@ const GATE_COPY: Record<Gate, { title: string; body: string }> = {
     title: "Log in to like",
     body: "Create an account or log in to like looks and see what the community loves.",
   },
+  request: {
+    title: "Log in to request this piece",
+    body: "Create an account or log in to ask the seller to hold a piece for you.",
+  },
   comment: {
     title: "Log in to comment",
     body: "Create an account or log in to ask sellers questions and join the conversation.",

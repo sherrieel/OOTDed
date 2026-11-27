@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BIO_MAX, DISPLAY_NAME_MAX, validateProfile, type ProfileEdits } from "../api/profile";
 import { useAuth } from "../auth";
-import { catalogSource, effectiveStatus, statusLabel, type Status } from "../data";
+import { catalogSource, effectiveStatus, itemById, statusLabel, type Status } from "../data";
+import { REQUEST_STATUS_LABEL } from "../api/requests";
+import { styles as styleOptions } from "../search";
 import { usd } from "../commerce";
 import { Header, Icon, ItemRow } from "../components/ui";
 import { fileToAvatar } from "../sell";
@@ -17,6 +19,7 @@ const SECTIONS = [
   ["listings", "Active Listings"],
   ["sold", "Sold Items"],
   ["purchases", "Purchases"],
+  ["requests", "Requests"],
   ["sales", "Sales"],
   ["settings", "Settings"],
 ] as const;
@@ -168,6 +171,7 @@ function Settings() {
         </span>
         {err("bio")}
       </label>
+      <StylePrefs />
       <h2 className="form-h">Ship-from address</h2>
       <p className="field-hint">
         Used on your prepaid shipping labels. Only city, state and ZIP are needed. Shoppers see your
@@ -268,8 +272,153 @@ function StatusPicker({ id, name, status }: { id: string; name: string; status: 
   );
 }
 
+/** Styles the person likes, used to rank the For You feed. Each tap saves. */
+function StylePrefs() {
+  const { account, saveStylePrefs } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const prefs = account?.stylePrefs ?? [];
+  return (
+    <fieldset className="field style-prefs">
+      <legend className="form-h">Your styles</legend>
+      <p className="field-hint">Pick the styles you love. For You shows matching looks first.</p>
+      <div className="filter-options">
+        {styleOptions.map((s) => {
+          const on = prefs.includes(s);
+          return (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={on}
+              className={`chip-btn ${on ? "is-on" : ""}`}
+              onClick={async () => {
+                setError(null);
+                const e = await saveStylePrefs(on ? prefs.filter((x) => x !== s) : [...prefs, s]);
+                if (e) setError(e);
+              }}
+            >
+              {s}
+            </button>
+          );
+        })}
+      </div>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** Purchase requests: answer the ones you received, follow the ones you sent. */
+function RequestsSection() {
+  const { requests, answerRequest, cancelRequest } = useStore();
+  const { mode } = useAuth();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const received = requests.filter((r) => r.direction === "received");
+  const sent = requests.filter((r) => r.direction === "sent");
+  const act = async (id: string, work: () => Promise<string | null>) => {
+    setBusy(id);
+    setError(null);
+    const e = await work();
+    setBusy(null);
+    if (e) setError(e);
+  };
+  if (mode === "local")
+    return <p className="field-hint">Purchase requests need a Supabase connection.</p>;
+
+  const row = (r: (typeof requests)[number]) => {
+    const found = itemById(r.itemId);
+    const who = r.direction === "received" ? `From @${r.buyer}` : `To @${r.seller}`;
+    const details = (
+      <span className="request-meta">
+        <span className={`request-pill is-${r.status}`}>
+          {r.direction === "received" && r.status === "pending"
+            ? "Needs your answer"
+            : r.direction === "received" && r.status === "accepted"
+              ? "Accepted · piece reserved"
+              : REQUEST_STATUS_LABEL[r.status]}
+        </span>
+        <span className="item-meta">{who}</span>
+        {r.message && <span className="request-message">“{r.message}”</span>}
+        {r.status === "pending" &&
+          (r.direction === "received" ? (
+            <span className="request-buttons">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy === r.id}
+                onClick={() => void act(r.id, () => answerRequest(r.id, true))}
+              >
+                Accept
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={busy === r.id}
+                onClick={() => void act(r.id, () => answerRequest(r.id, false))}
+              >
+                Decline
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="text-btn left"
+              disabled={busy === r.id}
+              onClick={() => void act(r.id, () => cancelRequest(r.id))}
+            >
+              Cancel request
+            </button>
+          ))}
+      </span>
+    );
+    return (
+      <li key={r.id} className="request-row">
+        {found ? (
+          <ItemRow outfit={found.outfit} item={found.item}>
+            <span />
+          </ItemRow>
+        ) : (
+          <p className="item-meta">This piece is no longer listed.</p>
+        )}
+        {details}
+      </li>
+    );
+  };
+
+  return (
+    <div className="requests">
+      {error && (
+        <div className="notice error" role="alert">
+          <strong>That didn’t work</strong>
+          <p>{error}</p>
+        </div>
+      )}
+      <h2 className="form-h">Received</h2>
+      {received.length ? (
+        <ul className="request-list">{received.map(row)}</ul>
+      ) : (
+        <p className="field-hint">
+          No requests yet. When a shopper asks you to hold a piece, accept or decline it here.
+          Accepting reserves the piece for them.
+        </p>
+      )}
+      <h2 className="form-h">Sent</h2>
+      {sent.length ? (
+        <ul className="request-list">{sent.map(row)}</ul>
+      ) : (
+        <p className="field-hint">
+          Use “Request to buy” on any available piece to ask the seller to hold it.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Profile({ tab }: { tab?: string }) {
-  const { listings, purchased, orders, sales, profile } = useStore();
+  const { listings, purchased, orders, sales, profile, requests } = useStore();
   const initial = (SECTIONS.find(([id]) => id === tab)?.[0] ?? "looks") as SectionId;
   const [active, setActive] = useState<SectionId>(initial);
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -292,6 +441,13 @@ export function Profile({ tab }: { tab?: string }) {
         <span className="item-meta">You earn</span>
         <b>{usd(Math.round(item.price * 90) / 100)}</b>
         <StatusPicker id={item.id} name={item.name} status={item.status} />
+        <a
+          className="text-btn row-edit"
+          href={`#/edit/${item.id}`}
+          aria-label={`Edit ${item.name}`}
+        >
+          Edit
+        </a>
       </span>
     </ItemRow>
   );
@@ -303,6 +459,8 @@ export function Profile({ tab }: { tab?: string }) {
     listings: activeItems.length,
     sold: sales.length,
     purchases: orders.length,
+    requests:
+      requests.filter((r) => r.direction === "received" && r.status === "pending").length || null,
     sales: unread || null,
     settings: null,
   };
@@ -452,6 +610,7 @@ export function Profile({ tab }: { tab?: string }) {
 
         {active === "purchases" && <OrderList />}
         {active === "sales" && <SalesSection />}
+        {active === "requests" && <RequestsSection />}
         {active === "settings" && <Settings />}
       </main>
     </>

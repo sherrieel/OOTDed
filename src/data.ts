@@ -38,6 +38,8 @@ export interface Outfit {
   items: Item[];
   styles?: string[];
   mine?: boolean;
+  /** True for the built-in demo sellers (nobody answers their purchase requests). */
+  demoSeller?: boolean;
   /** public.profiles id of the seller, for looks loaded from the database. */
   sellerId?: string;
 }
@@ -915,6 +917,14 @@ export function setMine(sellerId: string | null) {
 export function setMyListings(list: Outfit[]) {
   for (let i = outfits.length - 1; i >= 0; i--) if (outfits[i].mine) outfits.splice(i, 1);
   outfits.unshift(...list.filter((l) => !outfits.some((o) => o.id === l.id)));
+}
+
+/** Removes a whole look, or one piece of it, from the marketplace data. */
+export function removeFromCatalog(outfitId: string, itemId?: string) {
+  const at = outfits.findIndex((o) => o.id === outfitId);
+  if (at < 0) return;
+  if (!itemId || outfits[at].items.length <= 1) outfits.splice(at, 1);
+  else outfits[at].items = outfits[at].items.filter((i) => i.id !== itemId);
 }
 
 /** Adds a seller-created look to the top of the marketplace. */

@@ -1,5 +1,7 @@
 import { effectiveStatus, occasions, outfits, photoUrl, type Outfit } from "../data";
 import { useStore } from "../store";
+import { useAuth } from "../auth";
+import { hasSignals, recommend } from "../recommend";
 import { Header, LikeButton, SaveButton } from "../components/ui";
 
 const ASSET = `${import.meta.env.BASE_URL}assets`;
@@ -75,8 +77,31 @@ function Masonry({ count, className, list }: { count: number; className: string;
 }
 
 export function Discover() {
-  const { occasion, setOccasion, applySearch, purchased } = useStore();
-  const visible = outfits.filter((o) => occasion === "For You" || o.occasion === occasion);
+  const {
+    occasion,
+    setOccasion,
+    applySearch,
+    purchased,
+    liked,
+    savedOutfits,
+    savedItems,
+    signedIn,
+  } = useStore();
+  const { account } = useAuth();
+  const forYou = occasion === "For You";
+  const signals = {
+    liked,
+    savedOutfits,
+    savedItems,
+    stylePrefs: account?.stylePrefs ?? [],
+    purchased,
+  };
+  const personalized = forYou && signedIn && hasSignals(signals);
+  const visible = forYou
+    ? personalized
+      ? recommend(outfits, signals)
+      : outfits
+    : outfits.filter((o) => o.occasion === occasion);
   const occasionOutfits = outfits.filter((o) => o.occasion === occasion);
   const availableCount = occasionOutfits
     .flatMap((o) => o.items)
@@ -103,6 +128,18 @@ export function Discover() {
           <h1>Great outfits deserve a second story.</h1>
           <p>Real wardrobes. Your next favorite find.</p>
         </section>
+        {forYou && signedIn && (
+          <p className="for-you-note">
+            {personalized ? (
+              "Picked for you from your likes, saves and styles."
+            ) : (
+              <>
+                Like or save looks, or <a href="#/profile/settings">pick your styles</a>, to
+                personalize this feed.
+              </>
+            )}
+          </p>
+        )}
         {occasion !== "For You" && (
           <div className="occasion-banner">
             <span>

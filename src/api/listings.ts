@@ -1,6 +1,6 @@
 import type { Outfit } from "../data";
 import { supabase } from "../lib/supabase";
-import { removePhotos, uploadPhoto } from "./photos";
+import { photoPath, removePhotos, uploadPhoto } from "./photos";
 import { buildOutfit, type Draft } from "../sell";
 import { CATALOG_QUERY, toOutfit, type OutfitRow } from "./catalogMapping";
 import { publicLocation, type Account } from "./profile";
@@ -113,4 +113,100 @@ export async function publishListing(d: Draft, account: Account): Promise<Outfit
     await removePhotos(uploaded);
     throw new Error(friendly((e as Error).message));
   }
+}
+
+/* ------------------------------ editing and removing listings ------------------------------ */
+
+export interface ListingEdits {
+  name: string;
+  brand: string;
+  size: string;
+  condition: string;
+  price: number;
+  retail: number;
+  desc: string;
+  measure: string;
+  flaws: string;
+  /** The piece's photos in order: existing URLs to keep, plus new photos as data URLs. */
+  photos: string[];
+}
+
+/**
+ * Saves a seller's edits to one piece: its details, and its photo list (new photos are uploaded,
+ * removed ones are deleted from Storage). Returns the saved photo URLs, in order.
+ */
+export async function updateListing(
+  itemId: string,
+  before: string[],
+  edits: ListingEdits,
+  account: Account,
+  /** The look's cover photo: never deleted from Storage here, even if removed from the piece. */
+  cover: string,
+): Promise<string[]> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const uploaded: string[] = [];
+  try {
+    const photos = await Promise.all(
+      edits.photos.map((p) => uploadPhoto(p, account.userId, uploaded)),
+    );
+    const { data, error } = await supabase
+      .from("items")
+      .update({
+        name: edits.name.trim().slice(0, 80),
+        brand: edits.brand.trim().slice(0, 60),
+        size: edits.size.trim().slice(0, 30),
+        condition: edits.condition,
+        price: edits.price,
+        retail: edits.retail > 0 ? edits.retail : null,
+        description: edits.desc.trim().slice(0, 1000),
+        measurements: edits.measure.trim(),
+        flaws: edits.flaws.trim(),
+      })
+      .eq("id", itemId)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!data.length) throw new Error("Only the seller can edit this listing.");
+
+    const { error: delError } = await supabase.from("item_photos").delete().eq("item_id", itemId);
+    if (delError) throw new Error(delError.message);
+    if (photos.length) {
+      const { error: insError } = await supabase
+        .from("item_photos")
+        .insert(photos.map((path, position) => ({ item_id: itemId, path, position })));
+      if (insError) throw new Error(insError.message);
+    }
+    const gone = before
+      .filter((p) => !photos.includes(p) && p !== cover)
+      .map(photoPath)
+      .filter((p) => p !== null);
+    await removePhotos(gone);
+    return photos;
+  } catch (e) {
+    await removePhotos(uploaded);
+    throw new Error(friendly((e as Error).message));
+  }
+}
+
+/**
+ * Removes one piece. If it is the last piece of its look, the whole look goes too. Its photos
+ * are deleted from Storage (best effort).
+ */
+export async function deleteListing(outfit: Outfit, itemId: string) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const item = outfit.items.find((i) => i.id === itemId);
+  const lastPiece = outfit.items.length <= 1;
+  const { data, error } = lastPiece
+    ? await supabase.from("outfits").delete().eq("id", outfit.id).select("id")
+    : await supabase.from("items").delete().eq("id", itemId).select("id");
+  if (error) throw new Error(friendly(error.message));
+  if (!data.length) throw new Error("Only the seller can remove this listing.");
+  // A look's cover can be its first piece's photo; keep it while the look stays.
+  const files = [
+    ...(item?.photos ?? []).filter((p) => lastPiece || p !== outfit.image),
+    ...(lastPiece ? [outfit.image] : []),
+  ]
+    .map(photoPath)
+    .filter((p) => p !== null);
+  await removePhotos([...new Set(files)]);
+  return { lookRemoved: lastPiece };
 }

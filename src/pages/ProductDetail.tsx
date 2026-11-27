@@ -7,13 +7,16 @@ import { NotFound } from "./OutfitDetail";
 
 export function ProductDetail({ id }: { id: string }) {
   const found = itemById(id);
-  const { savedItems, toggleItem, bag, addToBag, purchased } = useStore();
+  const { savedItems, toggleItem, bag, addToBag, purchased, heldForMe } = useStore();
   const [view, setView] = useState(0);
   const [boards, setBoards] = useState(false);
   if (!found) return <NotFound />;
 
   const { outfit, item } = found;
   const status = effectiveStatus(item, purchased);
+  // A seller accepted this shopper's request: the piece is reserved for them, so they can buy it.
+  const held = status === "reserved" && heldForMe.has(item.id);
+  const canBuy = (status === "available" || held) && !outfit.mine;
   const saved = savedItems.has(item.id);
   const inBag = bag.includes(item.id);
   const off = item.retail > 0 ? Math.round((1 - item.price / item.retail) * 100) : 0;
@@ -105,18 +108,20 @@ export function ProductDetail({ id }: { id: string }) {
             <button
               className="btn btn-primary"
               type="button"
-              disabled={status !== "available" || !!outfit.mine}
+              disabled={!canBuy}
               onClick={() => {
                 window.location.hash = `#/checkout/${item.id}`;
               }}
             >
               {outfit.mine
                 ? "This is your listing"
-                : status === "available"
-                  ? "Buy now"
-                  : status === "reserved"
-                    ? "Reserved for another buyer"
-                    : "Sold"}
+                : held
+                  ? "Buy now · held for you"
+                  : status === "available"
+                    ? "Buy now"
+                    : status === "reserved"
+                      ? "Reserved for another buyer"
+                      : "Sold"}
             </button>
             <div className="actions-row">
               {inBag ? (
@@ -127,7 +132,7 @@ export function ProductDetail({ id }: { id: string }) {
                 <button
                   className="btn btn-outline"
                   type="button"
-                  disabled={status !== "available" || !!outfit.mine}
+                  disabled={!canBuy}
                   onClick={() => addToBag(item.id)}
                 >
                   Add to bag
@@ -146,6 +151,14 @@ export function ProductDetail({ id }: { id: string }) {
             <button type="button" className="text-btn left" onClick={() => setBoards(true)}>
               Add to moodboard
             </button>
+          )}
+
+          {!outfit.mine && (
+            <RequestPanel
+              itemId={item.id}
+              available={status === "available"}
+              demo={!!outfit.demoSeller}
+            />
           )}
 
           <dl className="specs">
@@ -216,5 +229,106 @@ export function ProductDetail({ id }: { id: string }) {
       </main>
       {boards && <BoardSheet kind="item" id={item.id} onClose={() => setBoards(false)} />}
     </>
+  );
+}
+
+/** Ask the seller to hold a piece (a purchase request), or see and cancel the request you sent. */
+function RequestPanel({
+  itemId,
+  available,
+  demo,
+}: {
+  itemId: string;
+  available: boolean;
+  demo: boolean;
+}) {
+  const { requests, sendRequest, cancelRequest } = useStore();
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mine = requests.find(
+    (r) =>
+      r.itemId === itemId && r.direction === "sent" && ["pending", "accepted"].includes(r.status),
+  );
+  const run = async (work: () => Promise<string | null>) => {
+    setBusy(true);
+    setError(null);
+    const e = await work();
+    setBusy(false);
+    if (e) setError(e);
+    return e;
+  };
+
+  if (mine)
+    return (
+      <div className="notice request-status" role="status">
+        <strong>{mine.status === "accepted" ? "Request accepted" : "Request sent"}</strong>
+        <p>
+          {mine.status === "accepted"
+            ? "The seller is holding this piece for you. Use Buy now to complete the (simulated) purchase."
+            : demo
+              ? "This is a demo seller, so your request won’t get a reply. Requests to real sellers are answered from their profile."
+              : "Waiting for the seller to accept or decline. You’ll see the answer here and under Profile → Requests."}
+        </p>
+        {mine.status === "pending" && (
+          <button
+            type="button"
+            className="text-btn left"
+            disabled={busy}
+            onClick={() => void run(() => cancelRequest(mine.id))}
+          >
+            {busy ? "Cancelling…" : "Cancel request"}
+          </button>
+        )}
+        {error && <p className="field-error">{error}</p>}
+      </div>
+    );
+  if (!available) return null;
+  if (!open)
+    return (
+      <div className="request-start">
+        <button type="button" className="btn btn-outline" onClick={() => setOpen(true)}>
+          Request to buy
+        </button>
+        <p className="field-hint">Ask the seller to hold it for you. No payment now.</p>
+      </div>
+    );
+  return (
+    <form
+      className="form request-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!(await run(() => sendRequest(itemId, message)))) setOpen(false);
+      }}
+    >
+      <label className="field">
+        <span className="field-label">Message to the seller (optional)</span>
+        <textarea
+          rows={2}
+          maxLength={300}
+          value={message}
+          placeholder="Hi! Could you hold this for me?"
+          onChange={(e) => setMessage(e.target.value)}
+        />
+      </label>
+      <p className="field-hint">
+        The seller can accept (the piece is then held for you) or decline.
+        {demo && " This is a demo seller, so this request won’t get a reply."}
+      </p>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="request-actions">
+        <button type="button" className="btn btn-outline" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? "Sending…" : "Send request"}
+        </button>
+      </div>
+    </form>
   );
 }

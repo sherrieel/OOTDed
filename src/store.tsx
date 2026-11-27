@@ -1,11 +1,21 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { outfits, registerOutfit, setMine, setMyListings, type Outfit } from "./data";
+import {
+  itemById,
+  outfits,
+  registerOutfit,
+  removeFromCatalog,
+  setMine,
+  setMyListings,
+  type Outfit,
+} from "./data";
 import { newDraft, type Draft } from "./sell";
 import { emptyAddress, type Address, type Order } from "./commerce";
 import { SAMPLE_BUYERS, makeSale, seedSales, type Sale } from "./sales";
 import { effectiveStatus, type Status } from "./data";
 import * as remote from "./api/saves";
 import * as social from "./api/social";
+import * as reqs from "./api/requests";
+import { deleteListing, updateListing, type ListingEdits } from "./api/listings";
 import { newFilters, newSearch, type ArrayKey, type Filters, type SearchState } from "./search";
 import type { Account } from "./api/profile";
 import type { Gate } from "./auth";
@@ -71,6 +81,17 @@ interface Store {
   /** Comments on each look (the list itself loads on the look's page). */
   commentCounts: Map<string, number>;
   adjustCommentCount: (outfitId: string, delta: number) => void;
+  /** Purchase requests the person sent or received (empty offline or for guests). */
+  requests: reqs.PurchaseRequest[];
+  /** Each resolves to an error message, or null on success. */
+  sendRequest: (itemId: string, message: string) => Promise<string | null>;
+  answerRequest: (id: string, accept: boolean) => Promise<string | null>;
+  cancelRequest: (id: string) => Promise<string | null>;
+  /** Reserved pieces whose seller accepted this person's request: they may still buy them. */
+  heldForMe: Set<string>;
+  /** A seller edits or removes one of their pieces. Each resolves to an error message, or null. */
+  saveListing: (itemId: string, edits: ListingEdits) => Promise<string | null>;
+  removeListing: (itemId: string) => Promise<string | null>;
   /** The last failed database update (shown to the person), if any. */
   syncError: string | null;
   clearSyncError: () => void;
@@ -215,6 +236,34 @@ export function StoreProvider({
     savesInDb ? [] : (restored.boards ?? defaultBoards()),
   );
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [requests, setRequests] = useState<reqs.PurchaseRequest[]>([]);
+  const [requestsVersion, setRequestsVersion] = useState(0);
+  useEffect(() => {
+    if (!savesInDb || !account) return;
+    let live = true;
+    reqs
+      .fetchRequests(account.profileId)
+      .then((r) => live && setRequests(r))
+      .catch((e: Error) => live && console.warn(e.message));
+    return () => {
+      live = false;
+    };
+  }, [savesInDb, account?.profileId, requestsVersion]);
+  const heldForMe = new Set(
+    requests.filter((r) => r.direction === "sent" && r.status === "accepted").map((r) => r.itemId),
+  );
+  /** Runs a request action, then reloads the list. */
+  const requestAction = async (work: () => Promise<void>) => {
+    try {
+      await work();
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      setRequestsVersion((n) => n + 1);
+    }
+  };
+
   /** Saves/unsaves not yet confirmed by the database ("o:<outfit id>" or "i:<item id>"). */
   const pendingSaves = useRef(new Map<string, boolean>());
   // Offline there is only the demo account, so a like counts once and is kept in the browser.
@@ -535,6 +584,66 @@ export function StoreProvider({
           setListings((l) => [...l]);
           setSyncError(e.message);
         });
+    },
+    requests,
+    heldForMe,
+    sendRequest: (itemId, message) => {
+      if (!signedIn) {
+        onAuthRequired("request");
+        return Promise.resolve(null);
+      }
+      if (!savesInDb) return Promise.resolve("Purchase requests need a Supabase connection.");
+      return requestAction(() => reqs.requestToBuy(itemId, message));
+    },
+    answerRequest: (id, accept) =>
+      requestAction(async () => {
+        await reqs.respondToRequest(id, accept);
+        const itemId = requests.find((r) => r.id === id)?.itemId;
+        const found = accept && itemId ? itemById(itemId) : undefined;
+        if (found) {
+          found.item.status = "reserved";
+          setListings((l) => [...l]);
+        }
+      }),
+    cancelRequest: (id) => requestAction(() => reqs.cancelRequest(id)),
+    saveListing: async (itemId, edits) => {
+      const found = itemById(itemId);
+      if (!found?.outfit.mine) return "Only the seller can edit this listing.";
+      const { outfit, item } = found;
+      try {
+        const photos = online
+          ? await updateListing(itemId, item.photos ?? [], edits, account!, outfit.image)
+          : edits.photos;
+        Object.assign(item, {
+          name: edits.name.trim(),
+          brand: edits.brand.trim(),
+          size: edits.size.trim(),
+          condition: edits.condition,
+          price: edits.price,
+          retail: edits.retail,
+          desc: edits.desc.trim(),
+          measure: edits.measure.trim(),
+          flaws: edits.flaws.trim(),
+          photos: photos.length ? photos : undefined,
+        });
+        setListings((l) => [...l]);
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      }
+    },
+    removeListing: async (itemId) => {
+      const found = itemById(itemId);
+      if (!found?.outfit.mine) return "Only the seller can remove this listing.";
+      try {
+        if (online) await deleteListing(found.outfit, itemId);
+        removeFromCatalog(found.outfit.id, itemId);
+        // Keep the same look objects as the catalog (screens and later edits rely on that).
+        setListings((l) => l.filter((o) => outfits.includes(o)));
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      }
     },
     likeCounts,
     liked,

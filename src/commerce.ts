@@ -68,11 +68,14 @@ export function availability(
   outfit: Outfit,
   item: Item,
   purchased: Set<string>,
+  /** Pieces reserved for this shopper because the seller accepted their request. */
+  heldForMe?: Set<string>,
 ): { ok: boolean; reason: string } {
   if (outfit.mine) return { ok: false, reason: "This is your own listing" };
   const status = effectiveStatus(item, purchased);
   if (status === "sold") return { ok: false, reason: "Sold" };
-  if (status === "reserved") return { ok: false, reason: "Reserved for another buyer" };
+  if (status === "reserved" && !heldForMe?.has(item.id))
+    return { ok: false, reason: "Reserved for another buyer" };
   return { ok: true, reason: "" };
 }
 

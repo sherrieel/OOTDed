@@ -20,6 +20,8 @@ export interface Account {
   /** Public URL of the profile photo in Storage (Supabase mode only). */
   avatarUrl?: string;
   shipFrom: ShipFrom;
+  /** Styles the person likes (For You recommendations); private to them. */
+  stylePrefs: string[];
 }
 
 export type ProfileEdits = Pick<Account, "displayName" | "bio" | "shipFrom">;
@@ -61,7 +63,8 @@ export async function fetchAccount(userId: string, email: string): Promise<Accou
   if (!p) return null;
   const { data: priv, error: privError } = await supabase
     .from("profile_private")
-    .select("ship_from_city, ship_from_state, ship_from_zip")
+    // "*" so log-in still works before the style_prefs column has been added.
+    .select("*")
     .eq("profile_id", p.id)
     .maybeSingle();
   if (privError) throw new Error(privError.message || NETWORK);
@@ -73,6 +76,7 @@ export async function fetchAccount(userId: string, email: string): Promise<Accou
     displayName: p.display_name,
     bio: p.bio,
     avatarUrl: p.avatar_url ?? undefined,
+    stylePrefs: (priv?.style_prefs as string[] | undefined) ?? [],
     shipFrom: {
       city: priv?.ship_from_city ?? "",
       state: priv?.ship_from_state ?? "",
@@ -145,4 +149,20 @@ export async function saveAvatar(
           : `Couldn’t save your photo: ${msg}`,
     );
   }
+}
+
+/** Saves the person's style preferences. Returns an error message, or null. */
+export async function saveStylePrefs(account: Account, prefs: string[]): Promise<string | null> {
+  if (!supabase) return "Supabase is not configured.";
+  const { data, error } = await supabase
+    .from("profile_private")
+    .update({ style_prefs: prefs })
+    .eq("profile_id", account.profileId)
+    .select("profile_id");
+  if (error)
+    return /style_prefs|schema cache/i.test(error.message)
+      ? "Style preferences aren’t set up yet (run the requests SQL migration)."
+      : friendlyDbError(error.message);
+  if (!data?.length) return "Your session has expired. Log in again.";
+  return null;
 }

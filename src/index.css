@@ -486,3 +486,13 @@ html {
     font-size: max(16px, 1em);
   }
 }
+
+/* Why the For You feed is in this order (Discover). */
+.for-you-note {
+  margin: -10px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.for-you-note a {
+  color: var(--wine);
+}

@@ -960,3 +960,20 @@ button:disabled {
   width: auto;
   flex: none;
 }
+
+/* Purchase requests on the product page (RequestPanel). */
+.request-start {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.request-form {
+  gap: 10px;
+}
+.request-actions {
+  display: flex;
+  gap: 8px;
+}
+.request-status {
+  margin: 0;
+}

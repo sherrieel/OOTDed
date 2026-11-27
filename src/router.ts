@@ -7,6 +7,7 @@ export type Route =
   | { name: "checkout"; id?: string }
   | { name: "order"; id: string }
   | { name: "sale"; id: string }
+  | { name: "edit"; id: string }
   | { name: "profile"; id?: string }
   | { name: "bag" | "saved" | "search" | "sell" | "orders" | "login" | "signup" };
 
@@ -17,6 +18,7 @@ export function parse(hash: string): Route {
   if (name === "checkout") return { name: "checkout", id };
   if (name === "order" && id) return { name: "order", id };
   if (name === "sale" && id) return { name: "sale", id };
+  if (name === "edit" && id) return { name: "edit", id };
   if (name === "profile") return { name: "profile", id };
   if (
     name === "bag" ||
