@@ -249,8 +249,12 @@ export function StoreProvider({
       live = false;
     };
   }, [savesInDb, account?.profileId, requestsVersion]);
+  // Accepted requests for pieces the seller still has reserved (relisted or sold ones don't count).
   const heldForMe = new Set(
-    requests.filter((r) => r.direction === "sent" && r.status === "accepted").map((r) => r.itemId),
+    requests
+      .filter((r) => r.direction === "sent" && r.status === "accepted")
+      .filter((r) => itemById(r.itemId)?.item.status === "reserved")
+      .map((r) => r.itemId),
   );
   /** Runs a request action, then reloads the list. */
   const requestAction = async (work: () => Promise<void>) => {

@@ -336,9 +336,11 @@ function RequestsSection() {
         <span className={`request-pill is-${r.status}`}>
           {r.direction === "received" && r.status === "pending"
             ? "Needs your answer"
-            : r.direction === "received" && r.status === "accepted"
-              ? "Accepted · piece reserved"
-              : REQUEST_STATUS_LABEL[r.status]}
+            : r.status === "accepted" && found?.item.status !== "reserved"
+              ? "Accepted earlier · no longer reserved"
+              : r.direction === "received" && r.status === "accepted"
+                ? "Accepted · piece reserved"
+                : REQUEST_STATUS_LABEL[r.status]}
         </span>
         <span className="item-meta">{who}</span>
         {r.message && <span className="request-message">“{r.message}”</span>}

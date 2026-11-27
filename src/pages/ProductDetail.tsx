@@ -157,6 +157,7 @@ export function ProductDetail({ id }: { id: string }) {
             <RequestPanel
               itemId={item.id}
               available={status === "available"}
+              reserved={status === "reserved"}
               demo={!!outfit.demoSeller}
             />
           )}
@@ -236,10 +237,12 @@ export function ProductDetail({ id }: { id: string }) {
 function RequestPanel({
   itemId,
   available,
+  reserved,
   demo,
 }: {
   itemId: string;
   available: boolean;
+  reserved: boolean;
   demo: boolean;
 }) {
   const { requests, sendRequest, cancelRequest } = useStore();
@@ -247,9 +250,13 @@ function RequestPanel({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // An accepted request only holds the piece while the seller keeps it reserved; if they relist
+  // or sell it, the shopper can send a new request.
   const mine = requests.find(
     (r) =>
-      r.itemId === itemId && r.direction === "sent" && ["pending", "accepted"].includes(r.status),
+      r.itemId === itemId &&
+      r.direction === "sent" &&
+      (r.status === "pending" || (r.status === "accepted" && reserved)),
   );
   const run = async (work: () => Promise<string | null>) => {
     setBusy(true);
