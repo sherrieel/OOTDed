@@ -29,10 +29,10 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
   `catalogMapping.ts` maps rows onto the existing `Outfit` / `Item` types, `listings.ts`
   publishes a Sell draft (Storage uploads + outfit/items/item_photos rows, rolled back on failure),
   `photos.ts` uploads to the public `photos` bucket under `<user id>/`, `profile.ts` profile + avatar,
-  `social.ts` likes and comments, `saves.ts` saved looks/pieces, moodboards and seller status changes (store applies changes
+  `social.ts` likes and comments, `requests.ts` purchase requests (RPCs; buyer/seller only), `saves.ts` saved looks/pieces, moodboards and seller status changes (store applies changes
   optimistically and queues these calls in order; failures show `syncError`)
 - `supabase/migrations/`: schema + RLS (applied via the SQL Editor); `supabase/seed.sql` generated
-- `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`: domain logic
+- `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`, `src/recommend.ts` (For You): domain logic
 - `src/pages/*`, `src/components/*`: screens and shared UI (`Comments.tsx`, `LikeButton` in `ui.tsx`)
 - Mobile app: the phone layout is used at every width; on wide screens `.app-shell` is a centered
   480px column (end of `src/index.css`). Don't add desktop breakpoints.

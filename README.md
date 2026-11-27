@@ -91,6 +91,9 @@ real database and real accounts, set up Supabase as described next.
 7. Open another new query, paste the whole of `supabase/migrations/20261129000000_social.sql`
    and click **Run**. This adds likes and comments (public to read, written only as yourself)
    and some activity from the demo sellers.
+   Then run `supabase/migrations/20261201000000_requests_and_preferences.sql`: purchase requests
+   (buyer asks, seller accepts or declines; readable only by the two of them, changed only
+   through checked database functions) and private style preferences for the For You feed.
 8. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
 
    ```bash
@@ -161,6 +164,18 @@ is reached.
   **Available**, **Reserved** (on hold for a buyer, can't be added to a bag) or **Sold**. The
   change is saved to the database and shown to every shopper. Pieces marked Sold move to a
   **Marked as sold** list, where they can be set back to Available.
+- **Edit or remove a listing:** **Profile → Active Listings → Edit** changes a piece's title,
+  brand, size, condition, prices, description, measurements, flaws and photos. **Remove this
+  piece** deletes it (and the whole look, if it was the last piece), photos included.
+- **Purchase requests:** on an available piece, **Request to buy** (with an optional message)
+  asks the seller to hold it. Sellers answer under **Profile → Requests** with **Accept** (the
+  piece becomes Reserved and other pending requests for it are declined) or **Decline**; buyers
+  follow the status there and on the piece, and can cancel while it is pending. The accepted
+  buyer can then complete the (simulated) checkout for the reserved piece; nobody else can. No
+  payment is taken. Requests to the built-in demo sellers never get an answer.
+- **For You** ranks looks by a simple taste profile: styles picked under **Profile → Settings →
+  Your styles**, plus the styles, occasions, categories and brands of looks you liked or saved
+  and pieces you saved. With none of these yet it shows the newest looks.
 - **Share this look** on any look opens the phone's share sheet, or copies a link to the look
   on computers. Anyone with the link can view and shop it, without an account.
 
@@ -274,6 +289,9 @@ src/
   api/photos.ts       Uploads to the Supabase Storage "photos" bucket
   api/profile.ts      Loads and saves the signed-in user's profile and photo
   api/saves.ts        Saved looks and pieces, moodboards, seller status changes
+  api/social.ts       Likes and comments
+  api/requests.ts     Purchase requests (send, accept/decline, cancel)
+  recommend.ts        For You ranking from likes, saves and style preferences
   search.ts           Search, filters and sorting
   sell.ts             Listing draft, photo processing, validation
   commerce.ts         Bag, shipping and checkout helpers (simulated payments)
@@ -291,9 +309,9 @@ tests/supabase/       Playwright tests against the Supabase project
 
 ## Feature checklist
 
-"Verified live" means a scripted browser session on a phone-sized screen exercised it with a
-fresh account against the real Supabase project (Nov 2026; production build of this code, four
-clean runs in a row). It does not cover the Netlify host's own settings.
+"Verified live" means a scripted browser session on a phone-sized screen exercised it on the
+deployed site (https://ootded.netlify.app) with fresh accounts against the real Supabase project
+(Nov 2026): a 15-step single-account check and a 12-step buyer/seller check, all passing.
 
 | Feature | Status |
 | --- | --- |
@@ -306,12 +324,12 @@ clean runs in a row). It does not cover the Netlify host's own settings.
 | **MVP:** seller availability (Available / Reserved / Sold), seen by a guest | Verified live |
 | Likes and like counts on looks | Verified live |
 | Comments on looks (post, persist, delete your own) | Verified live |
-| Purchase requests | **Missing**: checkout is an instant, simulated purchase |
-| Seller accepts or rejects a request | **Missing**: simulated sales can only be marked shipped |
-| Personalized recommendations | **Missing**: "For You" shows every look, newest first |
+| Purchase requests (send with message, status, cancel) | Verified live |
+| Seller accepts (piece reserved, buyer can check out) or declines | Verified live |
+| Personalized For You recommendations | Verified live (style preference → matching looks first) |
+| Editing a listing (details, price, photos) and removing it | Verified live |
 | Checkout, payments, orders, sales, shipping | **Simulated** and labelled "Demo" / "Simulated" |
 | "AI" piece detection when selling | **Simulated**: preset tag positions + colour sampling |
-| Editing or deleting a listing | **Missing** (sellers can mark pieces Sold) |
 | Mobile app experience | Phone layout on every screen; installable (Add to Home Screen) |
 
 Use **Profile → Settings → Reset prototype data** to clear what is stored in your browser.
@@ -326,14 +344,15 @@ This is a course project, deliberately kept simple. Known gaps:
   class-sized catalog). Other people's new listings and status changes appear after a reload.
 - **Simulated by design:** checkout, payments, orders, sales and shipping, and the "AI" piece
   detection. Buying a piece marks it sold only for the buyer, not in the database.
-- **Not built:** purchase requests, seller accept/reject, personalized recommendations.
+- **Requests don't notify anyone.** Sellers see new requests (with a count) in Profile →
+  Requests after the app loads; there are no emails or push notifications.
+- **Recommendations are a simple ranking**, not machine learning, and don't include other
+  people's activity.
 - **Likes and comments** load when the app opens; other people's new likes appear after a
   reload. Comments can be deleted only by their author.
 - **Netlify visitor access.** If the Netlify project has visitor access protection on
   (Project configuration → Access & security → Visitor access), visitors must log in to
   Netlify first; turn it off for a public demo.
-- **Listings can't be edited or deleted** after publishing; a seller can mark pieces Sold
-  instead.
 - **Testing.** The two-account security tests are optional and were not run for this project.
   Row-level security was checked for anonymous visitors only; the owner-only rules for
   signed-in users are in place but untested.
