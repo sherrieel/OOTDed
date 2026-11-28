@@ -24,13 +24,20 @@ test("the database catalog matches the bundled demo data, field for field", asyn
     const { items: wantItems, ...wantLook } = want;
     const { items: gotItems, ...gotLook } = got;
     // Bundled looks keep their styles in search.ts's styleMap; the database stores them per look.
-    expect(gotLook).toEqual({ ...wantLook, styles: styleMap[want.id], sellerId: gotLook.sellerId, demoSeller: true });
+    expect(gotLook).toEqual({
+      ...wantLook,
+      styles: styleMap[want.id],
+      sellerId: gotLook.sellerId,
+      demoSeller: true,
+    });
     expect(gotItems.map((i) => i.id)).toEqual(wantItems.map((i) => i.id));
     for (const [k, wi] of wantItems.entries()) {
       const { category, color, days, untagged, photos, ...gi } = gotItems[k];
       expect(gi, wi.id).toEqual(wi);
       const meta = itemMeta(wi);
-      expect({ category, color, days }, wi.id).toEqual(meta);
+      // "days since listed" grows as time passes after seeding, so it is checked as a minimum.
+      expect({ category, color }, wi.id).toEqual({ category: meta.category, color: meta.color });
+      expect(days, wi.id).toBeGreaterThanOrEqual(meta.days);
       expect(untagged).toBeUndefined();
       expect(photos).toBeUndefined();
     }
@@ -43,6 +50,8 @@ test("Discover loads its looks from Supabase", async ({ page }) => {
   );
   await page.goto("/");
   expect((await catalogCall).status()).toBe(200);
+  // For You appears once it is ranked.
+  await expect(page.getByRole("link", { name: /^View @.+ outfit$/ }).first()).toBeVisible();
 
   const labels = await page
     .getByRole("link", { name: /^View @.+ outfit$/ })

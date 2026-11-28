@@ -34,6 +34,11 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
 - `supabase/migrations/`: schema + RLS (applied via the SQL Editor); `supabase/seed.sql` generated
 - `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`, `src/recommend.ts` (For You): domain logic
 - `src/pages/*`, `src/components/*`: screens and shared UI (`Comments.tsx`, `LikeButton` in `ui.tsx`)
+- Moodboards: `src/board.ts` (element model, percent-based positions), `BoardCanvas.tsx`,
+  `pages/BoardPage.tsx` (`#/board/<id>`); stored in `board_elements` + `boards.background`
+  (`board_outfits` / `board_items` are legacy and no longer written)
+- For You order is ranked once per visit in the store (`forYou`), never on each render, so
+  saving or liking can't reorder the feed
 - Mobile app: the phone layout is used at every width; on wide screens `.app-shell` is a centered
   480px column (end of `src/index.css`). Don't add desktop breakpoints.
 - `public/assets/`: bundled photos and icons (plain git files, not LFS)

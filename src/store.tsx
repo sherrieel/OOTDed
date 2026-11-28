@@ -14,6 +14,9 @@ import { SAMPLE_BUYERS, makeSale, seedSales, type Sale } from "./sales";
 import { effectiveStatus, type Status } from "./data";
 import * as remote from "./api/saves";
 import * as social from "./api/social";
+import { photoPath, removePhotos, uploadPhoto } from "./api/photos";
+import { DEFAULT_BACKGROUND, legacyLayout, newElement, type BoardElement } from "./board";
+import { hasSignals, recommend } from "./recommend";
 import * as reqs from "./api/requests";
 import { deleteListing, updateListing, type ListingEdits } from "./api/listings";
 import { newFilters, newSearch, type ArrayKey, type Filters, type SearchState } from "./search";
@@ -62,7 +65,16 @@ interface Store {
   boards: Board[];
   createBoard: (name: string) => string;
   deleteBoard: (id: string) => void;
+  /** Adds a look or piece to a moodboard's canvas, or takes it off. */
   toggleBoardMember: (boardId: string, kind: "outfit" | "item", id: string) => void;
+  /** Saves a moodboard's canvas (and background). Resolves when the database has it. */
+  updateBoard: (boardId: string, elements: BoardElement[], background?: string) => Promise<void>;
+  /** Stores an inspiration image (data URL) and returns its URL. */
+  uploadBoardImage: (dataUrl: string) => Promise<string>;
+  /** The For You order, fixed for this visit so saving or liking doesn't reshuffle the feed. */
+  forYou: { order: string[]; personalized: boolean } | null;
+  /** Recalculates For You (when the person comes back to the tab). */
+  refreshForYou: () => void;
   /** The signed-in account's profile, plus the profile photo kept in this browser. */
   profile: Profile;
   setPhoto: (photo: string | undefined) => void;
@@ -97,11 +109,12 @@ interface Store {
   clearSyncError: () => void;
 }
 
+/** A moodboard: a collage canvas of looks, pieces and inspiration images. */
 export interface Board {
   id: string;
   name: string;
-  outfits: string[];
-  items: string[];
+  background: string;
+  elements: BoardElement[];
 }
 export interface Profile {
   username: string;
@@ -120,9 +133,23 @@ const defaultBoards = (): Board[] =>
   ["Vacation", "Graduation", "Birthday", "Everyday Style"].map((name) => ({
     id: `b-${name.toLowerCase().replace(/\s+/g, "-")}`,
     name,
-    outfits: [],
-    items: [],
+    background: DEFAULT_BACKGROUND,
+    elements: [],
   }));
+
+/** Boards saved in this browser before moodboards became canvases had only lists of ids. */
+type LegacyBoard = Partial<Board> & {
+  id: string;
+  name: string;
+  outfits?: string[];
+  items?: string[];
+};
+const upgradeBoard = (b: LegacyBoard): Board => ({
+  id: b.id,
+  name: b.name,
+  background: b.background ?? DEFAULT_BACKGROUND,
+  elements: b.elements ?? legacyLayout(b.outfits ?? [], b.items ?? []),
+});
 
 const Ctx = createContext<Store | null>(null);
 
@@ -146,7 +173,7 @@ interface Persisted {
   orders: Order[];
   address: Address;
   paymentId: string;
-  boards: Board[];
+  boards: LegacyBoard[];
   /** Looks liked offline (online, likes are in the database). */
   liked?: string[];
   /** Only the photo is kept here; the rest of the profile belongs to the account. */
@@ -233,8 +260,12 @@ export function StoreProvider({
   const [address, setAddressState] = useState<Address>(restored.address ?? emptyAddress);
   const [paymentId, setPaymentIdState] = useState<string>(restored.paymentId ?? "visa");
   const [boards, setBoards] = useState<Board[]>(() =>
-    savesInDb ? [] : (restored.boards ?? defaultBoards()),
+    savesInDb ? [] : (restored.boards?.map(upgradeBoard) ?? defaultBoards()),
   );
+  // For You is ranked once per visit, after the person's likes and saves have loaded.
+  const [savesLoaded, setSavesLoaded] = useState(!savesInDb);
+  const [likesLoaded, setLikesLoaded] = useState(!online);
+  const [forYou, setForYou] = useState<{ order: string[]; personalized: boolean } | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [requests, setRequests] = useState<reqs.PurchaseRequest[]>([]);
   const [requestsVersion, setRequestsVersion] = useState(0);
@@ -311,6 +342,7 @@ export function StoreProvider({
         setSavedOutfits(outfitsNow);
         setSavedItems(itemsNow);
         setBoards(saves.boards);
+        setSavesLoaded(true);
       } catch (e) {
         if (live) setSyncError((e as Error).message);
       }
@@ -336,8 +368,13 @@ export function StoreProvider({
         setLikeCounts(counts);
         setLiked(mine);
         setCommentCounts(comments);
+        setLikesLoaded(true);
       })
-      .catch((e: Error) => live && console.warn(e.message));
+      .catch((e: Error) => {
+        if (!live) return;
+        console.warn(e.message);
+        setLikesLoaded(true);
+      });
     return () => {
       live = false;
     };
@@ -358,15 +395,34 @@ export function StoreProvider({
     },
     [],
   );
-  const sync = (work: () => Promise<void>) => {
-    if (!savesInDb) return;
+  const sync = (work: () => Promise<void>): Promise<void> => {
+    if (!savesInDb) return Promise.resolve();
     queue.current = queue.current
       .then(() => (alive.current ? work() : undefined))
       .catch((e: Error) => {
         setSyncError(e.message);
         setReload((n) => n + 1);
       });
+    return queue.current;
   };
+
+  /** Ranks For You from the person's current likes, saves and styles. */
+  const rankForYou = () => {
+    const signals = {
+      liked,
+      savedOutfits,
+      savedItems,
+      stylePrefs: account?.stylePrefs ?? [],
+      purchased,
+    };
+    const personalized = signedIn && hasSignals(signals);
+    const list = personalized ? recommend(outfits, signals) : outfits;
+    return { order: list.map((o) => o.id), personalized };
+  };
+  useEffect(() => {
+    if (!forYou && savesLoaded && likesLoaded) setForYou(rankForYou());
+    // Ranked once when ready; later likes and saves apply on the next visit or tab tap.
+  }, [forYou, savesLoaded, likesLoaded]);
   const [photo, setPhoto] = useState<string | undefined>(restored.profile?.photo);
   const profile: Profile = account
     ? {
@@ -444,8 +500,6 @@ export function StoreProvider({
     toggleOutfit: (id) => {
       if (!signedIn) return onAuthRequired("save");
       const saving = !savedOutfits.has(id);
-      if (!saving)
-        setBoards((bs) => bs.map((b) => ({ ...b, outfits: b.outfits.filter((x) => x !== id) })));
       setSavedOutfits((s) => toggle(s, id));
       pendingSaves.current.set(`o:${id}`, saving);
       sync(() =>
@@ -455,8 +509,6 @@ export function StoreProvider({
     toggleItem: (id) => {
       if (!signedIn) return onAuthRequired("save");
       const saving = !savedItems.has(id);
-      if (!saving)
-        setBoards((bs) => bs.map((b) => ({ ...b, items: b.items.filter((x) => x !== id) })));
       setSavedItems((s) => toggle(s, id));
       pendingSaves.current.set(`i:${id}`, saving);
       sync(() =>
@@ -505,29 +557,74 @@ export function StoreProvider({
       const existing = boards.find((b) => b.name.toLowerCase() === clean.toLowerCase());
       if (existing || !clean) return existing?.id ?? "";
       const id = savesInDb ? crypto.randomUUID() : `b-${Date.now().toString(36)}`;
-      setBoards((bs) => [...bs, { id, name: clean, outfits: [], items: [] }]);
+      setBoards((bs) => [...bs, { id, name: clean, background: DEFAULT_BACKGROUND, elements: [] }]);
       sync(() => remote.createBoards([{ id, name: clean }]));
       return id;
     },
     deleteBoard: (id) => {
+      const images = boards
+        .find((b) => b.id === id)
+        ?.elements.map((e) => photoPath(e.image))
+        .filter((p) => p !== null);
       setBoards((bs) => bs.filter((b) => b.id !== id));
-      sync(() => remote.deleteBoard(id));
+      sync(async () => {
+        await remote.deleteBoard(id);
+        await removePhotos(images ?? []);
+      });
     },
     toggleBoardMember: (boardId, kind, id) => {
       const board = boards.find((b) => b.id === boardId);
-      const adding = !board?.[kind === "outfit" ? "outfits" : "items"].includes(id);
-      sync(() => remote.setBoardMember(boardId, kind, id, adding));
-      setBoards((bs) =>
-        bs.map((b) => {
-          if (b.id !== boardId) return b;
-          const key = kind === "outfit" ? "outfits" : "items";
-          return {
-            ...b,
-            [key]: b[key].includes(id) ? b[key].filter((x) => x !== id) : [...b[key], id],
-          };
-        }),
-      );
+      if (!board) return;
+      const on = board.elements.filter((e) => e.kind === kind && e.ref === id);
+      const elements = on.length
+        ? board.elements.filter((e) => !on.includes(e))
+        : [...board.elements, newElement(board.elements, kind, { ref: id })];
+      void value.updateBoard(boardId, elements);
     },
+    updateBoard: (boardId, elements, background) => {
+      const before = boards.find((b) => b.id === boardId);
+      if (!before) return Promise.resolve();
+      const old = new Map(before.elements.map((e) => [e.id, e]));
+      const changed = elements.filter((e) => {
+        const o = old.get(e.id);
+        return (
+          !o ||
+          o.x !== e.x ||
+          o.y !== e.y ||
+          o.w !== e.w ||
+          o.rotation !== e.rotation ||
+          o.z !== e.z
+        );
+      });
+      const kept = new Set(elements.map((e) => e.id));
+      const removed = before.elements.filter((e) => !kept.has(e.id));
+      const bg = background && background !== before.background ? background : undefined;
+      setBoards((bs) =>
+        bs.map((b) => (b.id === boardId ? { ...b, elements, background: bg ?? b.background } : b)),
+      );
+      if (!changed.length && !removed.length && !bg) return Promise.resolve();
+      // Inspiration images no longer on any board are deleted from Storage.
+      const stillUsed = new Set(
+        boards.flatMap((b) => (b.id === boardId ? elements : b.elements)).map((e) => e.image),
+      );
+      const orphans = removed
+        .filter((e) => e.kind === "image" && !stillUsed.has(e.image))
+        .map((e) => photoPath(e.image))
+        .filter((p) => p !== null);
+      return sync(async () => {
+        await remote.saveBoard(
+          boardId,
+          changed,
+          removed.map((e) => e.id),
+          bg,
+        );
+        await removePhotos(orphans);
+      });
+    },
+    uploadBoardImage: async (dataUrl) =>
+      savesInDb && account ? uploadPhoto(dataUrl, account.userId, []) : dataUrl,
+    forYou,
+    refreshForYou: () => setForYou(rankForYou()),
     profile,
     setPhoto,
     signedIn,

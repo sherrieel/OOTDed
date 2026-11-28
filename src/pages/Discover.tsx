@@ -1,7 +1,5 @@
 import { effectiveStatus, occasions, outfits, photoUrl, type Outfit } from "../data";
 import { useStore } from "../store";
-import { useAuth } from "../auth";
-import { hasSignals, recommend } from "../recommend";
 import { Header, LikeButton, SaveButton } from "../components/ui";
 
 const ASSET = `${import.meta.env.BASE_URL}assets`;
@@ -77,31 +75,21 @@ function Masonry({ count, className, list }: { count: number; className: string;
 }
 
 export function Discover() {
-  const {
-    occasion,
-    setOccasion,
-    applySearch,
-    purchased,
-    liked,
-    savedOutfits,
-    savedItems,
-    signedIn,
-  } = useStore();
-  const { account } = useAuth();
-  const forYou = occasion === "For You";
-  const signals = {
-    liked,
-    savedOutfits,
-    savedItems,
-    stylePrefs: account?.stylePrefs ?? [],
-    purchased,
-  };
-  const personalized = forYou && signedIn && hasSignals(signals);
-  const visible = forYou
-    ? personalized
-      ? recommend(outfits, signals)
-      : outfits
-    : outfits.filter((o) => o.occasion === occasion);
+  const { occasion, setOccasion, applySearch, purchased, signedIn, forYou, refreshForYou } =
+    useStore();
+  const isForYou = occasion === "For You";
+  // For You keeps the order it was ranked in for this visit: saving, liking or adding to a
+  // moodboard never reshuffles the feed under the person. Looks published meanwhile go first.
+  const ranked = forYou
+    ? [
+        ...outfits.filter((o) => !forYou.order.includes(o.id)),
+        ...forYou.order.flatMap((id) => outfits.find((o) => o.id === id) ?? []),
+      ]
+    : outfits;
+  const personalized = isForYou && signedIn && !!forYou?.personalized;
+  const visible = isForYou ? ranked : outfits.filter((o) => o.occasion === occasion);
+  // Show For You once it is ranked (a moment after start-up), so it never jumps after appearing.
+  const waiting = isForYou && !forYou;
   const occasionOutfits = outfits.filter((o) => o.occasion === occasion);
   const availableCount = occasionOutfits
     .flatMap((o) => o.items)
@@ -116,7 +104,11 @@ export function Discover() {
               className={occasion === o ? "is-active" : ""}
               type="button"
               key={o}
-              onClick={() => setOccasion(o)}
+              onClick={() => {
+                // Coming back to For You re-ranks it with the latest likes and saves.
+                if (o === "For You" && !isForYou) refreshForYou();
+                setOccasion(o);
+              }}
             >
               {o}
             </button>
@@ -128,7 +120,7 @@ export function Discover() {
           <h1>Great outfits deserve a second story.</h1>
           <p>Real wardrobes. Your next favorite find.</p>
         </section>
-        {forYou && signedIn && (
+        {isForYou && signedIn && !waiting && (
           <p className="for-you-note">
             {personalized ? (
               "Picked for you from your likes, saves and styles."
@@ -150,7 +142,11 @@ export function Discover() {
             </a>
           </div>
         )}
-        {visible.length ? (
+        {waiting ? (
+          <p className="for-you-note" role="status">
+            Finding looks for you…
+          </p>
+        ) : visible.length ? (
           <>
             <Masonry className="masonry masonry-mobile" count={2} list={visible} />
           </>

@@ -12,6 +12,7 @@ import { SalePage } from "./pages/Sales";
 import { Sell } from "./pages/Sell";
 import { Saved } from "./pages/Saved";
 import { EditListing } from "./pages/EditListing";
+import { BoardPage } from "./pages/BoardPage";
 import { AuthScreen } from "./pages/Auth";
 import { useRoute, type Route } from "./router";
 import { StoreProvider, useStore } from "./store";
@@ -25,6 +26,7 @@ const GATED: Partial<Record<Route["name"], Gate>> = {
   profile: "profile",
   sale: "profile",
   edit: "profile",
+  board: "saved",
 };
 
 function Screen() {
@@ -34,7 +36,7 @@ function Screen() {
   const gate = status === "signedOut" ? GATED[route.name] : undefined;
   const authRoute = route.name === "login" || route.name === "signup";
   const active =
-    route.name === "saved"
+    route.name === "saved" || route.name === "board"
       ? "Saved"
       : route.name === "search"
         ? "Search"
@@ -71,6 +73,7 @@ function Screen() {
       profile: "Profile",
       sale: "Sale",
       edit: "Edit listing",
+      board: "Moodboard",
       login: "Log in",
       signup: "Create account",
     };
@@ -91,7 +94,8 @@ function Screen() {
           {route.name === "checkout" && <Checkout key={route.id ?? "bag"} itemId={route.id} />}
           {route.name === "order" && <OrderConfirmation id={route.id} />}
           {route.name === "orders" && <Orders />}
-          {route.name === "saved" && <Saved />}
+          {route.name === "saved" && <Saved key={route.id ?? "saved"} tab={route.id} />}
+          {route.name === "board" && <BoardPage key={route.id} id={route.id} />}
           {route.name === "search" && <Search />}
           {route.name === "sell" && <Sell />}
           {route.name === "profile" && <Profile key={route.id ?? "home"} tab={route.id} />}

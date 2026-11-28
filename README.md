@@ -94,6 +94,9 @@ real database and real accounts, set up Supabase as described next.
    Then run `supabase/migrations/20261201000000_requests_and_preferences.sql`: purchase requests
    (buyer asks, seller accepts or declines; readable only by the two of them, changed only
    through checked database functions) and private style preferences for the For You feed.
+   Then run `supabase/migrations/20261202000000_moodboard_canvas.sql`: moodboards become
+   collage canvases (one row per element with position, size, rotation and layer; a background
+   colour per board; owner-only). Existing moodboard contents are copied onto the canvases.
 8. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
 
    ```bash
@@ -145,6 +148,14 @@ is reached.
 - **Profile → Settings** edits the display name, bio and ship-from address, saved to the database
   with **Save profile**. Shoppers see your city and state; the ZIP code is private. The profile
   photo is uploaded to Storage as soon as you pick it.
+- **Moodboards are fashion collages.** **Saved → Moodboards** shows each board as a preview of
+  its canvas. Open one to view it (looks and pieces link to their listings) or tap **Edit** to
+  style it: **+ Add** saved looks, saved pieces or your own inspiration images (uploaded to
+  Storage); drag to move, the ↘ handle to resize and the ↻ handle to rotate (touch or mouse;
+  arrow keys nudge); **Forward / Backward** to change layers; **Remove** takes it off the
+  canvas only (it stays saved); **Background** offers curated swatches and a custom colour.
+  Every change saves automatically and the board looks the same on any device. "Add to
+  moodboard" on a look or piece places it on the chosen board's canvas.
 - **Saved looks, saved pieces and moodboards** are stored in the database, so they follow the
   account to any device. New accounts start with four moodboards (Vacation, Graduation,
   Birthday, Everyday Style). Changes appear instantly; if one can't be saved, a message says so
@@ -173,7 +184,9 @@ is reached.
   follow the status there and on the piece, and can cancel while it is pending. The accepted
   buyer can then complete the (simulated) checkout for the reserved piece; nobody else can. No
   payment is taken. Requests to the built-in demo sellers never get an answer.
-- **For You** ranks looks by a simple taste profile: styles picked under **Profile → Settings →
+- **For You** is ranked once per visit and keeps that order: saving, liking or adding to a
+  moodboard never reshuffles the feed or moves the scroll position. New likes and saves count
+  the next time the app is opened or the For You tab is tapped again. It ranks looks by a simple taste profile: styles picked under **Profile → Settings →
   Your styles**, plus the styles, occasions, categories and brands of looks you liked or saved
   and pieces you saved. With none of these yet it shows the newest looks.
 - **Share this look** on any look opens the phone's share sheet, or copies a link to the look
@@ -292,6 +305,9 @@ src/
   api/social.ts       Likes and comments
   api/requests.ts     Purchase requests (send, accept/decline, cancel)
   recommend.ts        For You ranking from likes, saves and style preferences
+  board.ts            Moodboard canvas model (elements, swatches, layout helpers)
+  components/BoardCanvas.tsx  The collage canvas: view, or drag/resize/rotate to edit
+  pages/BoardPage.tsx One moodboard: view and edit, add sheet, background colours
   search.ts           Search, filters and sorting
   sell.ts             Listing draft, photo processing, validation
   commerce.ts         Bag, shipping and checkout helpers (simulated payments)
@@ -321,6 +337,7 @@ deployed site (https://ootded.netlify.app) with fresh accounts against the real 
 | **MVP:** outfit sharing with linked listings | Verified live (look → its pieces → product page; share link) |
 | **MVP:** discovery, search, filtering | Verified live (search runs in the browser over the loaded catalog) |
 | **MVP:** saved looks, pieces and moodboards, on another device | Verified live |
+| Moodboard collages: add looks, pieces and your images; move, resize, rotate, layer, background; autosave across devices | Verified (production build against the live database; phone and desktop) |
 | **MVP:** seller availability (Available / Reserved / Sold), seen by a guest | Verified live |
 | Likes and like counts on looks | Verified live |
 | Comments on looks (post, persist, delete your own) | Verified live |

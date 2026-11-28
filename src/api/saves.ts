@@ -1,4 +1,5 @@
 import type { Status } from "../data";
+import type { BoardElement } from "../board";
 import { supabase } from "../lib/supabase";
 
 /**
@@ -10,8 +11,8 @@ import { supabase } from "../lib/supabase";
 export interface SavedBoard {
   id: string;
   name: string;
-  outfits: string[];
-  items: string[];
+  background: string;
+  elements: BoardElement[];
 }
 export interface Saves {
   outfits: string[];
@@ -40,7 +41,9 @@ export async function fetchSaves(): Promise<Saves> {
     db().from("saved_items").select("item_id").order("created_at"),
     db()
       .from("boards")
-      .select("id, name, board_outfits(outfit_id), board_items(item_id)")
+      .select(
+        "id, name, background, board_elements(id, kind, outfit_id, item_id, image_url, x, y, w, rotation, z)",
+      )
       .order("created_at"),
   ]);
   check(o.error ?? i.error ?? b.error, "load your saves");
@@ -50,13 +53,77 @@ export async function fetchSaves(): Promise<Saves> {
     boards: b.data!.map((r) => ({
       id: r.id as string,
       name: r.name as string,
-      outfits: (r.board_outfits as { outfit_id: string }[]).map((x) => x.outfit_id),
-      items: (r.board_items as { item_id: string }[]).map((x) => x.item_id),
+      background: r.background as string,
+      elements: (r.board_elements as ElementRow[]).map(fromRow),
     })),
   };
 }
 
-/** Saves or unsaves a look or piece. Unsaving also takes it off every moodboard. */
+interface ElementRow {
+  id: string;
+  kind: BoardElement["kind"];
+  outfit_id: string | null;
+  item_id: string | null;
+  image_url: string | null;
+  x: number;
+  y: number;
+  w: number;
+  rotation: number;
+  z: number;
+}
+const fromRow = (r: ElementRow): BoardElement => ({
+  id: r.id,
+  kind: r.kind,
+  ref: r.outfit_id ?? r.item_id ?? undefined,
+  image: r.image_url ?? undefined,
+  x: r.x,
+  y: r.y,
+  w: r.w,
+  rotation: r.rotation,
+  z: r.z,
+});
+const round = (n: number) => Math.round(n * 100) / 100;
+const toRow = (boardId: string, e: BoardElement) => ({
+  id: e.id,
+  board_id: boardId,
+  kind: e.kind,
+  outfit_id: e.kind === "outfit" ? e.ref : null,
+  item_id: e.kind === "item" ? e.ref : null,
+  image_url: e.kind === "image" ? e.image : null,
+  x: round(Math.min(150, Math.max(-50, e.x))),
+  y: round(Math.min(150, Math.max(-50, e.y))),
+  w: round(Math.min(150, Math.max(5, e.w))),
+  rotation: round(((e.rotation + 540) % 360) - 180),
+  z: e.z,
+});
+
+/**
+ * Saves a moodboard canvas: new or changed elements are upserted, removed ones deleted, and the
+ * background colour updated when given.
+ */
+export async function saveBoard(
+  boardId: string,
+  changed: BoardElement[],
+  removed: string[],
+  background?: string,
+) {
+  if (changed.length) {
+    const { error } = await db()
+      .from("board_elements")
+      .upsert(changed.map((e) => toRow(boardId, e)));
+    check(error, "save the moodboard");
+  }
+  if (removed.length) {
+    const { error } = await db().from("board_elements").delete().in("id", removed);
+    check(error, "save the moodboard");
+  }
+  if (background) {
+    const { error } = await db().from("boards").update({ background }).eq("id", boardId);
+    check(error, "save the background");
+  }
+}
+
+/** Saves or unsaves a look or piece. Moodboards keep their own copy on the canvas. */
 export async function setSaved(kind: "outfit" | "item", id: string, saved: boolean) {
   const table = kind === "outfit" ? "saved_outfits" : "saved_items";
   const col = kind === "outfit" ? "outfit_id" : "item_id";
@@ -67,9 +134,6 @@ export async function setSaved(kind: "outfit" | "item", id: string, saved: boole
   } else {
     const { error } = await db().from(table).delete().eq(col, id);
     check(error, "remove that");
-    const members = kind === "outfit" ? "board_outfits" : "board_items";
-    const { error: boardError } = await db().from(members).delete().eq(col, id);
-    check(boardError, "update your moodboards");
   }
 }
 
@@ -81,22 +145,6 @@ export async function createBoards(boards: { id: string; name: string }[]) {
 export async function deleteBoard(id: string) {
   const { error } = await db().from("boards").delete().eq("id", id);
   check(error, "delete the moodboard");
-}
-
-export async function setBoardMember(
-  boardId: string,
-  kind: "outfit" | "item",
-  id: string,
-  member: boolean,
-) {
-  const table = kind === "outfit" ? "board_outfits" : "board_items";
-  const col = kind === "outfit" ? "outfit_id" : "item_id";
-  const row: Record<string, string> =
-    kind === "outfit" ? { board_id: boardId, outfit_id: id } : { board_id: boardId, item_id: id };
-  const { error } = member
-    ? await db().from(table).upsert(row, { ignoreDuplicates: true })
-    : await db().from(table).delete().eq("board_id", boardId).eq(col, id);
-  check(error, "update the moodboard");
 }
 
 /** A seller changes one of their pieces to Available, Reserved or Sold. */
