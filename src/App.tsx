@@ -95,7 +95,9 @@ function Screen() {
           {route.name === "order" && <OrderConfirmation id={route.id} />}
           {route.name === "orders" && <Orders />}
           {route.name === "saved" && <Saved key={route.id ?? "saved"} tab={route.id} />}
-          {route.name === "board" && <BoardPage key={route.id} id={route.id} />}
+          {route.name === "board" && (
+            <BoardPage key={route.id} id={route.id} startEditing={route.edit} />
+          )}
           {route.name === "search" && <Search />}
           {route.name === "sell" && <Sell />}
           {route.name === "profile" && <Profile key={route.id ?? "home"} tab={route.id} />}

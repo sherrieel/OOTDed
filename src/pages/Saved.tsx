@@ -145,67 +145,100 @@ export function Saved({ tab: initialTab }: { tab?: string }) {
   );
 }
 
-/** Moodboards as collage previews, plus a card to start a new one. */
+/** Moodboards as collage previews, and a clear way to start a new one from a blank canvas. */
 function Moodboards() {
-  const { boards, createBoard } = useStore();
+  const { boards, createBoard, savesLoaded } = useStore();
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function create() {
-    const id = createBoard(name);
-    setName("");
-    setCreating(false);
-    if (id) window.location.hash = `#/board/${id}`;
+    const clean = name.trim();
+    if (!clean) return setError("Give your moodboard a name.");
+    if (boards.some((b) => b.name.toLowerCase() === clean.toLowerCase()))
+      return setError(`You already have a moodboard called “${clean}”.`);
+    const id = createBoard(clean);
+    if (id) window.location.hash = `#/board/${id}/edit`;
   }
 
+  // Wait for the account's boards, so nothing created now is replaced when they arrive.
+  if (!savesLoaded) return <p className="field-hint board-none">Loading your moodboards…</p>;
+
   return (
-    <ul className="board-grid">
-      {boards.map((b) => (
-        <li key={b.id}>
-          <a className="board-card" href={`#/board/${b.id}`}>
-            <BoardCanvas
-              label={`${b.name} moodboard preview`}
-              elements={b.elements}
-              background={b.background}
-            />
-            <strong>{b.name}</strong>
-            <span className="item-meta">
-              {b.elements.length ? `${b.elements.length} on the board` : "Empty canvas"}
-            </span>
-          </a>
-        </li>
-      ))}
-      <li>
-        {creating ? (
-          <form
-            className="board-new-card"
-            onSubmit={(e) => {
-              e.preventDefault();
-              create();
-            }}
-          >
+    <>
+      {creating ? (
+        <form
+          className="board-create"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            create();
+          }}
+        >
+          <label className="field">
+            <span className="field-label">Name your moodboard</span>
             <input
               autoFocus
               value={name}
               maxLength={28}
-              placeholder="Moodboard name"
-              aria-label="Moodboard name"
-              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Summer in Lisbon"
+              aria-invalid={!!error}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
             />
-            <button type="submit" className="btn btn-primary" disabled={!name.trim()}>
-              Create
-            </button>
-            <button type="button" className="text-btn muted" onClick={() => setCreating(false)}>
+            {error && <span className="field-error">{error}</span>}
+          </label>
+          <div className="board-create-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                setCreating(false);
+                setName("");
+                setError(null);
+              }}
+            >
               Cancel
             </button>
-          </form>
-        ) : (
-          <button type="button" className="board-new-card" onClick={() => setCreating(true)}>
-            <span aria-hidden>+</span>
-            New moodboard
-          </button>
-        )}
-      </li>
-    </ul>
+            <button type="submit" className="btn btn-primary">
+              Create and start styling
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-primary board-create-btn"
+          onClick={() => setCreating(true)}
+        >
+          + Create new moodboard
+        </button>
+      )}
+      {boards.length ? (
+        <ul className="board-grid">
+          {boards.map((b) => (
+            <li key={b.id}>
+              <a className="board-card" href={`#/board/${b.id}`}>
+                <BoardCanvas
+                  label={`${b.name} moodboard preview`}
+                  elements={b.elements}
+                  background={b.background}
+                />
+                <strong>{b.name}</strong>
+                <span className="item-meta">
+                  {b.elements.length ? `${b.elements.length} on the board` : "Blank canvas"}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="field-hint board-none">
+          Moodboards are styling canvases: combine outfits, pieces and your own images.
+        </p>
+      )}
+    </>
   );
 }

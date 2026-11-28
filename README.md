@@ -148,14 +148,16 @@ is reached.
 - **Profile → Settings** edits the display name, bio and ship-from address, saved to the database
   with **Save profile**. Shoppers see your city and state; the ZIP code is private. The profile
   photo is uploaded to Storage as soon as you pick it.
-- **Moodboards are fashion collages.** **Saved → Moodboards** shows each board as a preview of
-  its canvas. Open one to view it (looks and pieces link to their listings) or tap **Edit** to
-  style it: **+ Add** saved looks, saved pieces or your own inspiration images (uploaded to
-  Storage); drag to move, the ↘ handle to resize and the ↻ handle to rotate (touch or mouse;
-  arrow keys nudge); **Forward / Backward** to change layers; **Remove** takes it off the
-  canvas only (it stays saved); **Background** offers curated swatches and a custom colour.
-  Every change saves automatically and the board looks the same on any device. "Add to
-  moodboard" on a look or piece places it on the chosen board's canvas.
+- **Moodboards are fashion collages, made canvas-first.** **Saved → Moodboards → + Create new
+  moodboard**: name it and it opens as a blank canvas in the editor. **+ Add content** opens a
+  picker with three tabs (**Saved Outfits**, **Saved Pieces**, **Upload Images**); select as
+  many as you like across the tabs and add them in one go. New content lands straight, near the
+  centre, slightly staggered: nothing is arranged for you. Drag to move, ↘ to resize, ↻ to
+  rotate (touch or mouse; arrow keys nudge), **Forward / Backward** for layers, **Remove** takes
+  it off the canvas only (it stays saved), **Background** offers curated swatches and a custom
+  colour. **+ Add content** stays available the whole time. Every change saves automatically
+  and the board looks the same on any device. Open a board to view it: looks and pieces link to
+  their listings. "Add to moodboard" on a saved look or piece is still there as a shortcut.
 - **Saved looks, saved pieces and moodboards** are stored in the database, so they follow the
   account to any device. New accounts start with four moodboards (Vacation, Graduation,
   Birthday, Everyday Style). Changes appear instantly; if one can't be saved, a message says so

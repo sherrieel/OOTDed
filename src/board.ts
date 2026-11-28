@@ -39,23 +39,25 @@ export const isHexColor = (c: string) => /^#[0-9a-fA-F]{6}$/.test(c);
 
 const DEFAULT_WIDTH: Record<ElementKind, number> = { outfit: 40, item: 30, image: 38 };
 
-/** A new element, placed near the middle with a slight tilt, in front of everything else. */
+/**
+ * A new element, dropped straight (no tilt) near the centre, in front of everything else. Each
+ * new one is offset a little from the last so they don't hide each other; where it goes from
+ * there is up to the person: nothing is arranged automatically.
+ */
 export function newElement(
   existing: BoardElement[],
   kind: ElementKind,
   source: { ref?: string; image?: string },
 ): BoardElement {
-  const n = existing.length;
-  // Fan new pieces out around the centre so they don't land exactly on top of each other.
-  const angle = n * 2.4;
+  const step = (existing.length % 6) * 4 - 10;
   return {
     id: crypto.randomUUID(),
     kind,
     ...source,
-    x: Math.round(50 + Math.cos(angle) * Math.min(18, 6 + n * 3)),
-    y: Math.round(48 + Math.sin(angle) * Math.min(16, 5 + n * 3)),
+    x: 50 + step,
+    y: 46 + step,
     w: DEFAULT_WIDTH[kind],
-    rotation: ((n * 37) % 11) - 5,
+    rotation: 0,
     z: existing.reduce((m, e) => Math.max(m, e.z), -1) + 1,
   };
 }

@@ -960,3 +960,116 @@ button.board-new-card {
   border: 0;
   border-radius: 50%;
 }
+
+/* Canvas-first creation: blank-canvas prompt, toolbar, multi-select content picker. */
+.board-stage {
+  position: relative;
+}
+.board-blank {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+.board-blank p {
+  font-family: "Bodoni Moda:Regular", Georgia, serif;
+  font-size: 24px;
+}
+.board-blank .field-hint {
+  max-width: 260px;
+}
+.board-blank .btn {
+  width: auto;
+  margin-top: 8px;
+}
+.board-tools .board-add-btn {
+  padding: 0 16px;
+  border: 1px solid var(--wine);
+  border-radius: 2px;
+}
+.board-tools.is-selection {
+  margin-top: 2px;
+}
+.picker-art {
+  position: relative;
+  display: block;
+}
+.picker-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--wine);
+  color: var(--ivory);
+}
+.picker-check svg {
+  width: 14px;
+  height: 14px;
+}
+.picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-empty {
+  margin: 18px 0;
+  text-align: center;
+}
+.picker-upload {
+  position: relative;
+}
+.picker-upload img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.picker-upload button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(34 34 34 / 70%);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.picker-actions {
+  position: sticky;
+  bottom: -24px;
+  display: flex;
+  gap: 8px;
+  margin: 8px -20px -24px;
+  padding: 12px 20px 20px;
+  background: var(--ivory);
+  border-top: 1px solid var(--line);
+}
+.board-create-btn {
+  margin: 4px 0 18px;
+}
+.board-create {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 20px;
+}
+.board-create-actions {
+  display: flex;
+  gap: 8px;
+}
+.board-none {
+  text-align: center;
+}

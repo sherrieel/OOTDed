@@ -71,6 +71,8 @@ interface Store {
   updateBoard: (boardId: string, elements: BoardElement[], background?: string) => Promise<void>;
   /** Stores an inspiration image (data URL) and returns its URL. */
   uploadBoardImage: (dataUrl: string) => Promise<string>;
+  /** False until a signed-in account's saves and moodboards have loaded from the database. */
+  savesLoaded: boolean;
   /** The For You order, fixed for this visit so saving or liking doesn't reshuffle the feed. */
   forYou: { order: string[]; personalized: boolean } | null;
   /** Recalculates For You (when the person comes back to the tab). */
@@ -299,7 +301,11 @@ export function StoreProvider({
     }
   };
 
-  /** Saves/unsaves not yet confirmed by the database ("o:<outfit id>" or "i:<item id>"). */
+  /**
+   * Saves/unsaves made since this account's saves started loading ("o:<outfit id>" or
+   * "i:<item id>"). The load may have been read before they reached the database, so they are
+   * applied on top of it; failed ones are dropped, and the list is cleared once applied.
+   */
   const pendingSaves = useRef(new Map<string, boolean>());
   // Offline there is only the demo account, so a like counts once and is kept in the browser.
   const [liked, setLiked] = useState<Set<string>>(() => new Set(online ? [] : restored.liked));
@@ -339,6 +345,7 @@ export function StoreProvider({
           if (on) set.add(id);
           else set.delete(id);
         }
+        pendingSaves.current.clear();
         setSavedOutfits(outfitsNow);
         setSavedItems(itemsNow);
         setBoards(saves.boards);
@@ -503,7 +510,10 @@ export function StoreProvider({
       setSavedOutfits((s) => toggle(s, id));
       pendingSaves.current.set(`o:${id}`, saving);
       sync(() =>
-        remote.setSaved("outfit", id, saving).finally(() => pendingSaves.current.delete(`o:${id}`)),
+        remote.setSaved("outfit", id, saving).catch((e) => {
+          pendingSaves.current.delete(`o:${id}`);
+          throw e;
+        }),
       );
     },
     toggleItem: (id) => {
@@ -512,7 +522,10 @@ export function StoreProvider({
       setSavedItems((s) => toggle(s, id));
       pendingSaves.current.set(`i:${id}`, saving);
       sync(() =>
-        remote.setSaved("item", id, saving).finally(() => pendingSaves.current.delete(`i:${id}`)),
+        remote.setSaved("item", id, saving).catch((e) => {
+          pendingSaves.current.delete(`i:${id}`);
+          throw e;
+        }),
       );
     },
     bag,
@@ -623,6 +636,7 @@ export function StoreProvider({
     },
     uploadBoardImage: async (dataUrl) =>
       savesInDb && account ? uploadPhoto(dataUrl, account.userId, []) : dataUrl,
+    savesLoaded,
     forYou,
     refreshForYou: () => setForYou(rankForYou()),
     profile,

@@ -8,20 +8,20 @@ export type Route =
   | { name: "order"; id: string }
   | { name: "sale"; id: string }
   | { name: "edit"; id: string }
-  | { name: "board"; id: string }
+  | { name: "board"; id: string; edit?: boolean }
   | { name: "saved"; id?: string }
   | { name: "profile"; id?: string }
   | { name: "bag" | "search" | "sell" | "orders" | "login" | "signup" };
 
 export function parse(hash: string): Route {
-  const [, name, id] = hash.replace(/^#/, "").split("/");
+  const [, name, id, extra] = hash.replace(/^#/, "").split("/");
   if (name === "outfit" && id) return { name: "outfit", id };
   if (name === "product" && id) return { name: "product", id };
   if (name === "checkout") return { name: "checkout", id };
   if (name === "order" && id) return { name: "order", id };
   if (name === "sale" && id) return { name: "sale", id };
   if (name === "edit" && id) return { name: "edit", id };
-  if (name === "board" && id) return { name: "board", id };
+  if (name === "board" && id) return { name: "board", id, edit: extra === "edit" };
   if (name === "saved") return { name: "saved", id };
   if (name === "profile") return { name: "profile", id };
   if (
