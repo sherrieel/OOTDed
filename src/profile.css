@@ -1049,11 +1049,11 @@ button.board-new-card {
 }
 .picker-actions {
   position: sticky;
-  bottom: -24px;
+  bottom: calc(-24px - var(--badge-space));
   display: flex;
   gap: 8px;
-  margin: 8px -20px -24px;
-  padding: 12px 20px 20px;
+  margin: 8px -20px calc(-24px - var(--badge-space));
+  padding: 12px 20px calc(20px + var(--badge-space));
   background: var(--ivory);
   border-top: 1px solid var(--line);
 }

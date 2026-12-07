@@ -41,6 +41,9 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
   saving or liking can't reorder the feed
 - Mobile app: the phone layout is used at every width; on wide screens `.app-shell` is a centered
   480px column (end of `src/index.css`). Don't add desktop breakpoints.
+- Anything pinned to the bottom of the screen (nav, sticky bars, sheet buttons) must leave room
+  with `var(--bottom-inset)` / `var(--badge-space)` (`src/index.css`) so the deployed site's
+  "Powered by Netlify" badge never covers it.
 - `public/assets/`: bundled photos and icons (plain git files, not LFS)
 - `tests/e2e/`: Playwright tests on bundled data; `tests/supabase/`: against the real project
   (catalog, RLS, auth UI, two-account isolation; needs `E2E_*` in `.env.local`)

@@ -135,9 +135,23 @@
   }
 }
 
+/* Room below the bottom controls: the phone's safe area, or space for the "Powered by Netlify"
+   badge (an iframe, #nl-badge-frame, that Netlify's free plan pins 13-61px above the bottom-right
+   corner). Below 876px wide it would cover the nav and sheet buttons, so they leave a strip for
+   it to sit in. Without the badge (local dev, tests) nothing changes. */
+:root {
+  --badge-space: 0px;
+  --bottom-inset: max(env(safe-area-inset-bottom), var(--badge-space));
+}
+@media (max-width: 875px) {
+  :root:has(#nl-badge-frame) {
+    --badge-space: 44px;
+  }
+}
+
 .app-shell {
   min-height: 100dvh;
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  padding-bottom: calc(76px + var(--bottom-inset));
   background: var(--ivory);
 }
 
@@ -379,7 +393,7 @@
   right: 0;
   bottom: 0;
   left: 0;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--bottom-inset);
   border-top: 1px solid var(--line);
   background: rgb(250 248 244 / 96%);
   backdrop-filter: blur(10px);

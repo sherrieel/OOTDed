@@ -163,7 +163,7 @@ textarea:focus-visible {
   position: fixed;
   z-index: 60;
   right: 16px;
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  bottom: calc(84px + var(--bottom-inset));
   left: 16px;
   max-width: 520px;
   margin: 0 auto;

@@ -440,9 +440,14 @@ This is a course project, deliberately kept simple. Known gaps:
   Row-level security is tested automatically for anonymous visitors; the signed-in rules were
   exercised by the scripted live checks (for example, a buyer can't answer a request and a
   seller can't request their own piece), not by a full automated suite.
-- **"Powered by Netlify" badge.** Netlify can overlay a small badge in the bottom-right corner,
-  which on phones covers part of the bottom navigation. Turn it off under **Project
-  configuration → General → "Powered by Netlify" badge**.
+- **"Powered by Netlify" badge.** Netlify's free plan pins a small badge to the bottom-right
+  corner of the deployed site (removing it needs a paid plan). On screens narrower than 876px
+  the layout leaves a 44px strip below the bottom navigation and below the buttons of every
+  sheet (filters, moodboard picker, background, add-to-moodboard) for the badge to sit in, so
+  it never covers a tab or button. This only happens when the badge is on the page
+  (`:root:has(#nl-badge-frame)` in `src/index.css`); locally and in the tests the layout is
+  unchanged. It relies on Netlify keeping the badge's `nl-badge-frame` id, and on CSS `:has()`
+  (all current browsers).
 - **No account deletion in the app.** Accounts can be removed only from the Supabase dashboard
   (**Authentication → Users**). **Reset prototype data** clears only what is stored in the
   browser.
