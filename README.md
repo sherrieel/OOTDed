@@ -392,7 +392,8 @@ tests/supabase/       Playwright tests against the Supabase project
 "Verified live" means a scripted browser session on a phone-sized screen exercised it on the
 deployed site (https://ootded.netlify.app) with fresh accounts against the real Supabase project
 (re-run for final submission on 7 Dec 2026): a 15-step single-account check, a 12-step
-buyer/seller check and a 10-step moodboard creation check, all passing, plus a crawl of every
+buyer/seller check and a 10-step moodboard creation check, all passing with the "Powered by
+Netlify" badge visible, plus a crawl of every
 screen (as a guest and signed in) with no console errors, failed requests or broken images.
 
 | Feature | Status |
