@@ -3,8 +3,38 @@
 A secondhand fashion marketplace through outfit sharing. Sellers post a photo of a whole outfit,
 tag each piece in it, and every tagged piece becomes a listing that shoppers can buy on its own.
 
-SI 535 final project. This is a standalone React + Vite web app. It started as a Figma Make
+**Live app: https://ootded.netlify.app** (best on a phone; on a computer it shows as a centred
+phone-width column). SI 535 Vibe Coding final project.
+
+## Overview and motivation
+
+Secondhand shopping usually means scrolling through flat photos of single garments on a
+hanger, which makes it hard to picture how a piece is actually worn. Meanwhile people already
+share their "outfit of the day" (OOTD) on social media, but the clothes in those photos can't be
+bought. OOTDed joins the two: the outfit photo *is* the storefront. Shoppers discover pieces
+through real looks, see how they are styled, save looks and pieces into moodboards for an
+occasion, and ask the seller to hold a piece; sellers get a simple way to resell the clothes
+they have already photographed.
+
+This is a standalone React + Vite web app backed by Supabase. It started as a Figma Make
 prototype but no longer depends on Figma in any way.
+
+## Core features
+
+- **Accounts:** sign-up, log-in, log-out, sessions that survive reloads; guests can browse and
+  search, while selling, saving and the profile ask them to log in.
+- **Profiles:** display name, bio, ship-from city/state (ZIP kept private), profile photo.
+- **Outfit sharing and listings:** a 6-step Sell flow uploads an outfit photo, tags each piece
+  and publishes one listing per piece (price, size, condition, description, photos); share links.
+- **Discovery:** For You feed ranked from your likes, saves and chosen styles; occasion feeds;
+  search with filters and sorting.
+- **Social:** likes with counts and comments on looks.
+- **Saved looks, saved pieces and moodboards:** moodboards are editable collages; add saved
+  looks, pieces and your own images, then move, resize, rotate, layer and recolour the
+  background; autosaved and identical on every device.
+- **Seller tools:** availability (Available / Reserved / Sold), edit or remove a listing,
+  purchase requests that the seller accepts (piece becomes Reserved) or declines.
+- **Simulated commerce:** bag, checkout, payment, orders and sales, clearly labelled as demo.
 
 > **Project status: all six MVP features are in.** Accounts and profiles, listings with photo
 > uploads, outfit sharing, discovery and search, saved items and moodboards, and seller
@@ -24,7 +54,9 @@ prototype but no longer depends on Figma in any way.
 | Database     | Supabase (Postgres + row-level security) via `@supabase/supabase-js` |
 | Accounts     | Supabase Auth (email + password), sessions kept in the browser     |
 | State        | React context (`src/store.tsx`); personal data in `localStorage`   |
-| Tests        | Playwright end-to-end tests (`tests/e2e`)                          |
+| Storage      | Supabase Storage (public `photos` bucket, per-user folders)        |
+| Tests        | Playwright end-to-end tests (`tests/e2e`, `tests/supabase`)        |
+| Hosting      | Netlify (static build, auto-deploys from GitHub)                   |
 
 ## Prerequisites
 
@@ -58,6 +90,18 @@ pnpm dev
 ```
 
 Then open <http://localhost:5173>. To use a different port, set `PORT`, e.g. `PORT=3000 pnpm dev`.
+
+To run the production build locally instead:
+
+```bash
+pnpm build
+```
+
+```bash
+pnpm preview
+```
+
+Then open <http://localhost:4173>.
 
 Without Supabase settings the app runs on its bundled demo data, which is handy for working
 offline: you are then always signed in as a local demo account (`@your.closet`). To use the
@@ -110,6 +154,20 @@ real database and real accounts, set up Supabase as described next.
 
 9. Restart `pnpm dev`. The feed now loads from the database and you can create an account.
 
+**Environment variables.** All are read at build time by Vite (so they end up in the public
+JavaScript). Set them in `.env.local` for local work and in Netlify's environment variables for
+the deployed site. No other API keys or paid services are needed.
+
+| Variable | Required | What it is |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | For the real database | Project URL from **Project Settings → API** |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | For the real database | The **publishable** key (`sb_publishable_...`), public by design |
+| `VITE_DEMO_EMAIL`, `VITE_DEMO_PASSWORD` | No | Shared demo account button on the log-in screen (see below) |
+| `E2E_USER_A_EMAIL`, `E2E_USER_B_EMAIL`, `E2E_PASSWORD` | No | Only for the optional two-account tests; `.env.local` only, never Netlify |
+| `PORT`, `BASE_PATH` | No | Dev-server port; sub-path for the production build |
+
+Leave the two Supabase variables empty to run on the bundled demo data.
+
 **Demo account for instructors (optional).** Sign up in the app once with a demo-only email
 and password (for example username `demo`). Then add `VITE_DEMO_EMAIL` and
 `VITE_DEMO_PASSWORD` to Netlify's environment variables (or `.env.local`) and redeploy: the
@@ -135,8 +193,9 @@ is reached.
 
 - **Sign-up** asks for a username (3–30 lowercase letters, numbers, dots or underscores; shown as
   `@username` and permanent), an optional display name, an email and a password (8+ characters).
-  A database trigger creates the public profile and the private profile row. The app then shows
-  **Check your inbox** (with **Resend email**). Opening the link on the same device logs the
+  A database trigger creates the public profile and the private profile row. With email
+  confirmation off (this project), the new account is logged in straight away. With it on,
+  the app shows **Check your inbox** (with **Resend email**). Opening the link on the same device logs the
   person straight in; opening it on another device confirms the address and the app asks them
   to log in. Expired or already-used links, and logging in before confirming (with a
   **Resend confirmation email** button), each get their own explanation.
@@ -197,10 +256,13 @@ is reached.
 **Database layout.** `profiles` (public seller profile) and `profile_private` (ship-from
 address), `outfits` (a shared outfit photo) and `items` (each tagged piece, with price, size,
 condition, description and an `available` / `reserved` / `sold` / `hidden` status),
-`item_photos`, `saved_outfits`, `saved_items`, `boards`, `board_outfits` and `board_items`.
-Anyone can read the catalog; only a piece's seller can change it; saves and moodboards are
-visible only to their owner. Checkout, payments, orders and sales are simulated and have no
-tables.
+`item_photos`, `saved_outfits`, `saved_items`, `boards` (with a background colour) and
+`board_elements` (one row per collage element: position, size, rotation, layer), `outfit_likes`,
+`outfit_comments` and `purchase_requests`; style preferences are a column of `profile_private`. (`board_outfits` and
+`board_items` are legacy and no longer written.) Anyone can read the catalog, likes and
+comments; only a piece's seller can change it; saves, moodboards and private profile data are
+visible only to their owner; requests only to their buyer and seller. Checkout, payments,
+orders and sales are simulated and have no tables.
 
 **Changing the demo data.** Edit `src/data.ts`, then regenerate the seed and run it again in the
 SQL Editor:
@@ -329,7 +391,9 @@ tests/supabase/       Playwright tests against the Supabase project
 
 "Verified live" means a scripted browser session on a phone-sized screen exercised it on the
 deployed site (https://ootded.netlify.app) with fresh accounts against the real Supabase project
-(Nov 2026): a 15-step single-account check and a 12-step buyer/seller check, all passing.
+(re-run for final submission on 7 Dec 2026): a 15-step single-account check, a 12-step
+buyer/seller check and a 10-step moodboard creation check, all passing, plus a crawl of every
+screen (as a guest and signed in) with no console errors, failed requests or broken images.
 
 | Feature | Status |
 | --- | --- |
@@ -339,7 +403,7 @@ deployed site (https://ootded.netlify.app) with fresh accounts against the real 
 | **MVP:** outfit sharing with linked listings | Verified live (look → its pieces → product page; share link) |
 | **MVP:** discovery, search, filtering | Verified live (search runs in the browser over the loaded catalog) |
 | **MVP:** saved looks, pieces and moodboards, on another device | Verified live |
-| Moodboard collages: add looks, pieces and your images; move, resize, rotate, layer, background; autosave across devices | Verified (production build against the live database; phone and desktop) |
+| Moodboard collages: create, add looks, pieces and your images; move, resize, rotate, layer, background; autosave across devices | Verified live (phone and desktop) |
 | **MVP:** seller availability (Available / Reserved / Sold), seen by a guest | Verified live |
 | Likes and like counts on looks | Verified live |
 | Comments on looks (post, persist, delete your own) | Verified live |
@@ -372,9 +436,18 @@ This is a course project, deliberately kept simple. Known gaps:
 - **Netlify visitor access.** If the Netlify project has visitor access protection on
   (Project configuration → Access & security → Visitor access), visitors must log in to
   Netlify first; turn it off for a public demo.
-- **Testing.** The two-account security tests are optional and were not run for this project.
-  Row-level security was checked for anonymous visitors only; the owner-only rules for
-  signed-in users are in place but untested.
+- **Testing.** The automated two-account Playwright tests are optional and skipped by default.
+  Row-level security is tested automatically for anonymous visitors; the signed-in rules were
+  exercised by the scripted live checks (for example, a buyer can't answer a request and a
+  seller can't request their own piece), not by a full automated suite.
+- **"Powered by Netlify" badge.** Netlify can overlay a small badge in the bottom-right corner,
+  which on phones covers part of the bottom navigation. Turn it off under **Project
+  configuration → General → "Powered by Netlify" badge**.
+- **No account deletion in the app.** Accounts can be removed only from the Supabase dashboard
+  (**Authentication → Users**). **Reset prototype data** clears only what is stored in the
+  browser.
+- **One JavaScript bundle.** The app is not code-split (Vite warns about the chunk size), so the
+  first load is a little slower on slow connections.
 - **Old browser data.** Looks published before Phase 3 lived only in the browser and are no
   longer shown.
 
@@ -390,7 +463,10 @@ This is a course project, deliberately kept simple. Known gaps:
    the database; outfit, piece and profile photos in Supabase Storage; share links.
 5. **Phase 4, saved items, moodboards and availability (done):** saves and moodboards in the
    database; sellers set pieces to Available, Reserved or Sold.
-6. **Next: usability testing, UI polish and deployment.**
+6. **Phase 5, social and seller tools (done):** likes, comments, purchase requests with
+   accept/decline, For You recommendations, editing and removing listings.
+7. **Phase 6, collage moodboards and deployment (done):** canvas-first moodboard editor;
+   deployed on Netlify and verified live.
 
 Checkout, payments and order management stay simulated and clearly labelled; they are outside
 the MVP scope.
