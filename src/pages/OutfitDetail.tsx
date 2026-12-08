@@ -2,14 +2,33 @@ import { useState } from "react";
 import { effectiveStatus, money, outfitById, photoUrl, statusLabel } from "../data";
 import { useStore } from "../store";
 import { BoardSheet } from "../components/BoardSheet";
-import { Header, Icon, ItemRow, SaveButton } from "../components/ui";
+import { Header, Icon, ItemRow, LikeButton, SaveButton } from "../components/ui";
+import { Comments } from "../components/Comments";
 
 export function OutfitDetail({ id }: { id: string }) {
   const outfit = outfitById(id);
-  const { savedOutfits, toggleOutfit, purchased, applySearch } = useStore();
+  const { savedOutfits, toggleOutfit, purchased, applySearch, commentCounts } = useStore();
   const [active, setActive] = useState<string | null>(null);
   const [boards, setBoards] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
   if (!outfit) return <NotFound />;
+
+  /** Shares a link to this look: the phone's share sheet where available, otherwise copy. */
+  async function share() {
+    const url = `${window.location.origin}${window.location.pathname}#/outfit/${outfit!.id}`;
+    const text = `${outfit!.occasion} look by ${outfit!.seller} on OOTDed: shop each piece`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "OOTDed", text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShared("Link copied. Paste it anywhere to share this look.");
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return; // closed the share sheet
+      setShared(`Copy this link to share: ${url}`);
+    }
+  }
 
   const saved = savedOutfits.has(outfit.id);
   const left = outfit.items.filter((i) => effectiveStatus(i, purchased) === "available").length;
@@ -81,6 +100,23 @@ export function OutfitDetail({ id }: { id: string }) {
             </div>
           </div>
 
+          <div className="social-bar">
+            <LikeButton outfitId={outfit.id} className="is-large" />
+            <a
+              className="like-button is-large"
+              href="#comments"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("comments")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              <Icon.Comment size={18} />
+              <span>
+                {commentCounts.get(outfit.id) ?? 0}
+                <span className="sr-only"> comments</span>
+              </span>
+            </a>
+          </div>
           <p className="caption">{outfit.caption}</p>
           <ul className="chips" aria-label="Occasion tags">
             {outfit.tags.map((t) => (
@@ -99,10 +135,20 @@ export function OutfitDetail({ id }: { id: string }) {
           >
             {saved ? "Saved to your looks" : "Save this look"}
           </button>
-          {saved && (
-            <button type="button" className="text-btn left" onClick={() => setBoards(true)}>
-              Add to moodboard
+          <div className="look-actions">
+            {saved && (
+              <button type="button" className="text-btn left" onClick={() => setBoards(true)}>
+                Add to moodboard
+              </button>
+            )}
+            <button type="button" className="text-btn left" onClick={() => void share()}>
+              Share this look
             </button>
+          </div>
+          {shared && (
+            <p className="field-hint share-status" role="status">
+              {shared}
+            </p>
           )}
 
           <section className="shop-look">
@@ -110,7 +156,9 @@ export function OutfitDetail({ id }: { id: string }) {
               <h2>Shop This Look</h2>
               <span className="item-meta">
                 {left === 0
-                  ? "All pieces sold"
+                  ? outfit.items.every((i) => effectiveStatus(i, purchased) === "sold")
+                    ? "All pieces sold"
+                    : "No pieces available right now"
                   : `${left} of ${outfit.items.length} available · buy each piece separately`}
               </span>
             </div>
@@ -120,6 +168,7 @@ export function OutfitDetail({ id }: { id: string }) {
               ))}
             </div>
           </section>
+          <Comments outfitId={outfit.id} />
         </section>
       </main>
       {boards && <BoardSheet kind="outfit" id={outfit.id} onClose={() => setBoards(false)} />}

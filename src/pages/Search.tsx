@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { money, outfits, photoUrl } from "../data";
+import { assetUrl, money, outfits, photoUrl } from "../data";
 import { FilterSheet } from "../components/FilterSheet";
 import { Header, ItemCrop, SaveButton, StatusBadge } from "../components/ui";
 import {
@@ -268,7 +268,7 @@ export function Search() {
             (document.activeElement as HTMLElement)?.blur();
           }}
         >
-          <img src="/assets/30eb8.svg" alt="" />
+          <img src={assetUrl("30eb8.svg")} alt="" />
           <input
             type="search"
             value={search.query}

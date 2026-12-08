@@ -1,0 +1,9 @@
+# Netlify build settings (https://docs.netlify.com/configure-builds/file-based-configuration/).
+# Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in Netlify's site settings, not here.
+[build]
+  command = "pnpm build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 needs Node 20.19+.
+  NODE_VERSION = "22"

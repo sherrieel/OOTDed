@@ -368,7 +368,7 @@
   display: grid;
   grid-template-columns: 1fr 2fr;
   gap: 10px;
-  padding: 14px 20px 20px;
+  padding: 14px 20px calc(20px + var(--badge-space));
   border-top: 1px solid var(--line);
 }
 
@@ -408,33 +408,4 @@
 .chips li:has(a) {
   padding: 0;
   border: 0;
-}
-
-@media (min-width: 700px) {
-  .detail.search-page {
-    padding: 8px 5.3vw 56px;
-  }
-  .search-bar {
-    max-width: 560px;
-  }
-  .tile-row {
-    margin: 0;
-    padding: 0;
-  }
-  .results-masonry {
-    columns: 4;
-    column-gap: 20px;
-  }
-  .product-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 32px 20px;
-  }
-  .sheet-backdrop.drawer {
-    align-items: stretch;
-    justify-content: flex-end;
-  }
-  .filter-sheet {
-    height: 100dvh;
-    max-width: 460px;
-  }
 }

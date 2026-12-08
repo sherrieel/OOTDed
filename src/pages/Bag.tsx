@@ -5,9 +5,12 @@ import { useStore } from "../store";
 import "../commerce.css";
 
 export function Bag() {
-  const { bag, removeFromBag, purchased } = useStore();
+  const { bag, removeFromBag, purchased, heldForMe } = useStore();
   const entries = bag.flatMap((id) => itemById(id) ?? []);
-  const checks = entries.map((e) => ({ ...e, av: availability(e.outfit, e.item, purchased) }));
+  const checks = entries.map((e) => ({
+    ...e,
+    av: availability(e.outfit, e.item, purchased, heldForMe),
+  }));
   const buyable = checks.filter((c) => c.av.ok);
   const blocked = checks.filter((c) => !c.av.ok);
   const { groups, subtotal, shipping, total } = totals(buyable);

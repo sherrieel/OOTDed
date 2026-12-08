@@ -2,43 +2,31 @@ import { useState } from "react";
 import { effectiveStatus, itemById, outfits } from "../data";
 import { useStore } from "../store";
 import { BoardSheet } from "../components/BoardSheet";
+import { BoardCanvas } from "../components/BoardCanvas";
+import { boardRefs } from "../board";
 import { Header } from "../components/ui";
 import { itemMeta } from "../search";
 import { OutfitCard } from "./Discover";
 import { ItemCard } from "./Search";
 import "../profile.css";
 
-type Tab = "looks" | "items";
+type Tab = "looks" | "items" | "boards";
 
-export function Saved() {
-  const { savedOutfits, savedItems, boards, createBoard, deleteBoard, purchased, applySearch } =
-    useStore();
-  const [tab, setTab] = useState<Tab>("looks");
-  const [boardId, setBoardId] = useState<string | null>(null);
+export function Saved({ tab: initialTab }: { tab?: string }) {
+  const { savedOutfits, savedItems, boards, purchased, applySearch } = useStore();
+  const [tab, setTabState] = useState<Tab>(
+    initialTab === "boards" || initialTab === "items" ? initialTab : "looks",
+  );
   const [sheet, setSheet] = useState<{ kind: "outfit" | "item"; id: string } | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const board = boards.find((b) => b.id === boardId) ?? null;
-  const allLooks = outfits.filter((o) => savedOutfits.has(o.id));
-  const allItems = [...savedItems].flatMap((id) => itemById(id) ?? []);
-  const looks = board ? allLooks.filter((o) => board.outfits.includes(o.id)) : allLooks;
-  const items = board ? allItems.filter((e) => board.items.includes(e.item.id)) : allItems;
-  const count = (b: (typeof boards)[number]) =>
-    tab === "looks"
-      ? b.outfits.filter((id) => savedOutfits.has(id)).length
-      : b.items.filter((id) => savedItems.has(id)).length;
-
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    history.replaceState(null, "", `#/saved/${t}`); // keeps the tab when coming back
+  };
+  const looks = outfits.filter((o) => savedOutfits.has(o.id));
+  const items = [...savedItems].flatMap((id) => itemById(id) ?? []);
   const boardsOf = (kind: "outfit" | "item", id: string) =>
-    boards.filter((b) => (kind === "outfit" ? b.outfits : b.items).includes(id)).length;
-
-  function addBoard() {
-    const id = createBoard(name);
-    setName("");
-    setCreating(false);
-    if (id) setBoardId(id);
-  }
+    boards.filter((b) => boardRefs(b.elements, kind).includes(id)).length;
 
   const boardButton = (kind: "outfit" | "item", id: string) => {
     const n = boardsOf(kind, id);
@@ -62,7 +50,7 @@ export function Saved() {
             className={tab === "looks" ? "is-active" : ""}
             onClick={() => setTab("looks")}
           >
-            Saved Looks ({allLooks.length})
+            Saved Looks ({looks.length})
           </button>
           <button
             role="tab"
@@ -70,84 +58,21 @@ export function Saved() {
             className={tab === "items" ? "is-active" : ""}
             onClick={() => setTab("items")}
           >
-            Saved Items ({allItems.length})
+            Saved Items ({items.length})
           </button>
-        </div>
-
-        <div className="board-row" aria-label="Moodboards">
           <button
-            type="button"
-            aria-pressed={!board}
-            className={`chip-btn ${!board ? "is-on" : ""}`}
-            onClick={() => {
-              setBoardId(null);
-              setConfirmDelete(false);
-            }}
+            role="tab"
+            aria-selected={tab === "boards"}
+            className={tab === "boards" ? "is-active" : ""}
+            onClick={() => setTab("boards")}
           >
-            All ({tab === "looks" ? allLooks.length : allItems.length})
+            Moodboards ({boards.length})
           </button>
-          {boards.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              aria-pressed={boardId === b.id}
-              className={`chip-btn ${boardId === b.id ? "is-on" : ""}`}
-              onClick={() => {
-                setBoardId(b.id);
-                setConfirmDelete(false);
-              }}
-            >
-              {b.name} ({count(b)})
-            </button>
-          ))}
-          {creating ? (
-            <form
-              className="board-inline"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addBoard();
-              }}
-            >
-              <input
-                autoFocus
-                value={name}
-                maxLength={28}
-                placeholder="Moodboard name"
-                aria-label="Moodboard name"
-                onChange={(e) => setName(e.target.value)}
-              />
-              <button type="submit" className="text-btn" disabled={!name.trim()}>
-                Add
-              </button>
-              <button type="button" className="text-btn muted" onClick={() => setCreating(false)}>
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <button type="button" className="chip-btn dashed" onClick={() => setCreating(true)}>
-              + New moodboard
-            </button>
-          )}
         </div>
 
-        {board && (
-          <div className="board-head">
-            <h2>{board.name}</h2>
-            <button
-              type="button"
-              className="text-btn"
-              onClick={() =>
-                confirmDelete
-                  ? (deleteBoard(board.id), setBoardId(null), setConfirmDelete(false))
-                  : setConfirmDelete(true)
-              }
-            >
-              {confirmDelete ? "Tap again to delete moodboard" : "Delete moodboard"}
-            </button>
-          </div>
-        )}
-
-        {tab === "looks" ? (
+        {tab === "boards" ? (
+          <Moodboards />
+        ) : tab === "looks" ? (
           looks.length ? (
             <div className="saved-grid">
               {looks.map((o) => {
@@ -162,12 +87,8 @@ export function Saved() {
             </div>
           ) : (
             <div className="no-results">
-              <h2>{board ? `Nothing in ${board.name} yet.` : "No saved looks yet."}</h2>
-              <p>
-                {board
-                  ? "Use “Add to moodboard” on any saved look."
-                  : "Tap the bookmark on any look to keep it here."}
-              </p>
+              <h2>No saved looks yet.</h2>
+              <p>Tap the bookmark on any look to keep it here.</p>
               <a className="btn btn-primary" href="#/">
                 Discover outfits
               </a>
@@ -211,12 +132,8 @@ export function Saved() {
           </div>
         ) : (
           <div className="no-results">
-            <h2>{board ? `Nothing in ${board.name} yet.` : "No saved items yet."}</h2>
-            <p>
-              {board
-                ? "Use “Add to moodboard” on any saved item."
-                : "Save individual pieces to keep an eye on them."}
-            </p>
+            <h2>No saved items yet.</h2>
+            <p>Save individual pieces to keep an eye on them.</p>
             <a className="btn btn-primary" href="#/search">
               Browse items
             </a>
@@ -224,6 +141,104 @@ export function Saved() {
         )}
       </main>
       {sheet && <BoardSheet kind={sheet.kind} id={sheet.id} onClose={() => setSheet(null)} />}
+    </>
+  );
+}
+
+/** Moodboards as collage previews, and a clear way to start a new one from a blank canvas. */
+function Moodboards() {
+  const { boards, createBoard, savesLoaded } = useStore();
+  const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function create() {
+    const clean = name.trim();
+    if (!clean) return setError("Give your moodboard a name.");
+    if (boards.some((b) => b.name.toLowerCase() === clean.toLowerCase()))
+      return setError(`You already have a moodboard called “${clean}”.`);
+    const id = createBoard(clean);
+    if (id) window.location.hash = `#/board/${id}/edit`;
+  }
+
+  // Wait for the account's boards, so nothing created now is replaced when they arrive.
+  if (!savesLoaded) return <p className="field-hint board-none">Loading your moodboards…</p>;
+
+  return (
+    <>
+      {creating ? (
+        <form
+          className="board-create"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            create();
+          }}
+        >
+          <label className="field">
+            <span className="field-label">Name your moodboard</span>
+            <input
+              autoFocus
+              value={name}
+              maxLength={28}
+              placeholder="e.g. Summer in Lisbon"
+              aria-invalid={!!error}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+            />
+            {error && <span className="field-error">{error}</span>}
+          </label>
+          <div className="board-create-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                setCreating(false);
+                setName("");
+                setError(null);
+              }}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Create and start styling
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-primary board-create-btn"
+          onClick={() => setCreating(true)}
+        >
+          + Create new moodboard
+        </button>
+      )}
+      {boards.length ? (
+        <ul className="board-grid">
+          {boards.map((b) => (
+            <li key={b.id}>
+              <a className="board-card" href={`#/board/${b.id}`}>
+                <BoardCanvas
+                  label={`${b.name} moodboard preview`}
+                  elements={b.elements}
+                  background={b.background}
+                />
+                <strong>{b.name}</strong>
+                <span className="item-meta">
+                  {b.elements.length ? `${b.elements.length} on the board` : "Blank canvas"}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="field-hint board-none">
+          Moodboards are styling canvases: combine outfits, pieces and your own images.
+        </p>
+      )}
     </>
   );
 }

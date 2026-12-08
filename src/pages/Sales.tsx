@@ -311,7 +311,7 @@ export function SalePage({ id }: { id: string }) {
               <div>
                 <span>From</span>
                 <p>
-                  @your.closet
+                  @{profile.username}
                   <br />
                   {from}
                 </p>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useStore } from "../store";
+import { boardRefs } from "../board";
 import { Icon } from "./ui";
 import { useDialog } from "./useDialog";
 
@@ -16,7 +17,6 @@ export function BoardSheet({
   const { boards, createBoard, toggleBoardMember } = useStore();
   const ref = useDialog(onClose);
   const [name, setName] = useState("");
-  const key = kind === "outfit" ? "outfits" : "items";
 
   function create() {
     const boardId = createBoard(name);
@@ -39,7 +39,7 @@ export function BoardSheet({
         <h2>Add to moodboard</h2>
         <ul className="board-options">
           {boards.map((b) => {
-            const on = b[key].includes(id);
+            const on = boardRefs(b.elements, kind).includes(id);
             return (
               <li key={b.id}>
                 <button
@@ -51,7 +51,7 @@ export function BoardSheet({
                 >
                   <span className="check">{on && <Icon.Check />}</span>
                   <strong>{b.name}</strong>
-                  <span className="item-meta">{b.outfits.length + b.items.length} saved</span>
+                  <span className="item-meta">{b.elements.length} on the board</span>
                 </button>
               </li>
             );

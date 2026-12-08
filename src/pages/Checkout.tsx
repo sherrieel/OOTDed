@@ -61,6 +61,7 @@ export function Checkout({ itemId }: { itemId?: string }) {
     paymentId,
     setPaymentId,
     placeOrder,
+    heldForMe,
   } = useStore();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<Address>(saved);
@@ -82,7 +83,7 @@ export function Checkout({ itemId }: { itemId?: string }) {
   const ids = itemId ? [itemId] : bag;
   const checks = ids
     .flatMap((id) => itemById(id) ?? [])
-    .map((e) => ({ ...e, av: availability(e.outfit, e.item, purchased) }));
+    .map((e) => ({ ...e, av: availability(e.outfit, e.item, purchased, heldForMe) }));
   const buyable = checks.filter((c) => c.av.ok);
   const blocked = checks.filter((c) => !c.av.ok);
   const { groups, subtotal, shipping, total } = totals(buyable);
@@ -152,7 +153,9 @@ export function Checkout({ itemId }: { itemId?: string }) {
     setFailure(false);
     setRaced(false);
     await sleep(1500); // simulated payment authorisation
-    const stillAvailable = buyable.filter((c) => availability(c.outfit, c.item, purchased).ok);
+    const stillAvailable = buyable.filter(
+      (c) => availability(c.outfit, c.item, purchased, heldForMe).ok,
+    );
     if (stillAvailable.length !== buyable.length) {
       setRaced(true);
       setProcessing(false);

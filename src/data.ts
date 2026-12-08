@@ -38,6 +38,10 @@ export interface Outfit {
   items: Item[];
   styles?: string[];
   mine?: boolean;
+  /** True for the built-in demo sellers (nobody answers their purchase requests). */
+  demoSeller?: boolean;
+  /** public.profiles id of the seller, for looks loaded from the database. */
+  sellerId?: string;
 }
 
 type ItemArgs = [
@@ -844,11 +848,32 @@ export const occasions = [
 export const money = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
 export const outfitById = (id: string) => outfits.find((o) => o.id === id);
 
+/** Finds a piece and its look. Ids are opaque (seed ids like "sofia-1", UUIDs from the database). */
 export function itemById(id: string) {
-  const outfitId = id.split("-")[0];
-  const o = outfitById(outfitId);
-  const item = o?.items.find((i) => i.id === id);
-  return o && item ? { outfit: o, item } : undefined;
+  for (const outfit of outfits) {
+    const item = outfit.items.find((i) => i.id === id);
+    if (item) return { outfit, item };
+  }
+  return undefined;
+}
+
+/** Where the marketplace catalog came from: the Supabase database or the bundled demo data. */
+export let catalogSource: "supabase" | "bundled" = "bundled";
+
+/**
+ * Replaces the bundled demo looks with the catalog loaded from the database. The array is updated
+ * in place because the rest of the app imports it directly. Looks published from this browser
+ * (`mine`) are kept at the front until listings move to the database in Phase 3.
+ */
+export function replaceCatalog(list: Outfit[]) {
+  const mine = outfits.filter((o) => o.mine);
+  outfits.splice(
+    0,
+    outfits.length,
+    ...mine,
+    ...list.filter((o) => !mine.some((m) => m.id === o.id)),
+  );
+  catalogSource = "supabase";
 }
 
 export const effectiveStatus = (item: Item, purchased: Set<string>): Status =>
@@ -859,17 +884,6 @@ export const statusLabel: Record<Status, string> = {
   reserved: "Reserved",
   sold: "Sold",
 };
-
-/** Shipping is a flat $6.50 per seller, free once that seller's items total $75 or more. */
-export function shippingFor(items: Item[]) {
-  const bySeller = new Map<string, number>();
-  items.forEach((i) =>
-    bySeller.set(i.id.split("-")[0], (bySeller.get(i.id.split("-")[0]) ?? 0) + i.price),
-  );
-  let total = 0;
-  bySeller.forEach((sub) => (total += sub >= 75 ? 0 : 6.5));
-  return total;
-}
 
 /** Background styles that frame a close-up of an item from the outfit photo (4:5 container). */
 export function cropStyle(image: string, x: number, y: number, zoom: number) {
@@ -884,9 +898,34 @@ export function cropStyle(image: string, x: number, y: number, zoom: number) {
   };
 }
 
-/** Bundled asset filenames resolve to /assets; uploaded photos are already URLs. */
+/**
+ * URL of a file in public/assets. Uses Vite's base path so the app also works when it is
+ * hosted under a sub-path (for example GitHub Pages at /OOTDed/).
+ */
+export const assetUrl = (file: string) => `${import.meta.env.BASE_URL}assets/${file}`;
+
+/** Bundled asset filenames resolve to public/assets; uploaded photos are already URLs. */
 export const photoUrl = (img: string) =>
-  /^(data:|blob:|\/|https?:)/.test(img) ? img : `/assets/${img}`;
+  /^(data:|blob:|\/|https?:)/.test(img) ? img : assetUrl(img);
+
+/** Marks the signed-in seller's own looks in the database catalog (null for guests). */
+export function setMine(sellerId: string | null) {
+  for (const o of outfits) if (o.sellerId) o.mine = !!sellerId && o.sellerId === sellerId;
+}
+
+/** Replaces the looks published from this browser by the previous account with this account's. */
+export function setMyListings(list: Outfit[]) {
+  for (let i = outfits.length - 1; i >= 0; i--) if (outfits[i].mine) outfits.splice(i, 1);
+  outfits.unshift(...list.filter((l) => !outfits.some((o) => o.id === l.id)));
+}
+
+/** Removes a whole look, or one piece of it, from the marketplace data. */
+export function removeFromCatalog(outfitId: string, itemId?: string) {
+  const at = outfits.findIndex((o) => o.id === outfitId);
+  if (at < 0) return;
+  if (!itemId || outfits[at].items.length <= 1) outfits.splice(at, 1);
+  else outfits[at].items = outfits[at].items.filter((i) => i.id !== itemId);
+}
 
 /** Adds a seller-created look to the top of the marketplace. */
 export function registerOutfit(o: Outfit) {
