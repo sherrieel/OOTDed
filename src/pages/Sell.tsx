@@ -6,12 +6,13 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { assetUrl, cropStyle, photoUrl } from "../data";
+import { assetUrl, cropStyle, deliveryLabel, photoUrl } from "../data";
+import { findPlace } from "../location";
+import { LocationSheet } from "../components/LocationSheet";
 import { Header, Icon } from "../components/ui";
 import { getBrands } from "../search";
 import {
   CATEGORIES,
-  COMMISSION,
   CONDITIONS,
   FLAW_TYPES,
   OCCASION_OPTIONS,
@@ -25,7 +26,6 @@ import {
   defaultSpots,
   detailsDone,
   detectItems,
-  earnings,
   fileToOutfitPhoto,
   fileToProductPhoto,
   flawText,
@@ -832,21 +832,27 @@ function ConditionStep({ d, update }: Ctx) {
 
 /* ---------- Step 5: pricing ---------- */
 
-function PriceStep({ d, update }: Ctx) {
+function PriceStep({ d, update, patch }: Ctx) {
   const items = selected(d);
   const [i, pick] = useActive(items);
+  const { location, profile } = useStore();
+  const [picking, setPicking] = useState(false);
+  // Start from where the seller browses, or the city in their profile; they can change it.
+  const suggested = location.place ?? findPlace(publicLocation(profile.shipFrom));
+  useEffect(() => {
+    if (!d.area && suggested) patch({ area: suggested });
+  }, [d.area, suggested, patch]);
   if (!i) return null;
   const price = parsePrice(i.price);
-  const { fee, earn } = earnings(price);
   const similar = similarRange(i.category);
   const retail = parsePrice(i.retail);
-  const total = items.reduce((n, x) => n + earnings(parsePrice(x.price)).earn, 0);
 
   return (
     <>
-      <h1 className="sell-title">Set your price.</h1>
+      <h1 className="sell-title">Price &amp; pickup.</h1>
       <p className="sell-sub">
-        You decide. We take a simple {COMMISSION * 100}% commission only when it sells.
+        Set an asking price for each piece and where buyers can pick up. Buyers message you to agree
+        on the details; OOTDed never takes a cut or handles payments.
       </p>
       <ItemTabs items={items} active={i.id} onPick={pick} done={priceDone} />
       <div className="price-item">
@@ -859,7 +865,7 @@ function PriceStep({ d, update }: Ctx) {
         </div>
       </div>
       <div className="form">
-        <Field label="Selling price">
+        <Field label="Asking price">
           <span className="money-input big">
             <i>$</i>
             <input
@@ -883,29 +889,68 @@ function PriceStep({ d, update }: Ctx) {
             )}
           </p>
         )}
-        <dl className="breakdown" aria-live="polite">
-          <div>
-            <dt>Listing price</dt>
-            <dd>{usd(price)}</dd>
-          </div>
-          <div>
-            <dt>OOTDed commission ({COMMISSION * 100}%)</dt>
-            <dd>−{usd(fee)}</dd>
-          </div>
-          <div className="earn">
-            <dt>You will earn</dt>
-            <dd>{usd(earn)}</dd>
-          </div>
-        </dl>
-        <p className="field-hint">
-          Earnings are an estimate before any taxes. Shipping is paid by the buyer.
-        </p>
-        {items.length > 1 && (
-          <p className="field-hint">
-            If every piece sells you will earn about <b>{usd(total)}</b>.
-          </p>
-        )}
+        <button
+          type="button"
+          className="inline-check"
+          role="checkbox"
+          aria-checked={!!i.negotiable}
+          onClick={() => update(i.id, { negotiable: !i.negotiable })}
+        >
+          <span className="check">{i.negotiable && <Icon.Check />}</span>
+          Price is negotiable (open to offers)
+        </button>
       </div>
+
+      <section className="form pickup-section" aria-label="Location and handover">
+        <h2 className="pickup-title">Where are your pieces?</h2>
+        <div className="location-current">
+          <Icon.Pin />
+          <span>{d.area ? <strong>{d.area.label}</strong> : "Choose your city or ZIP code"}</span>
+          <button type="button" className="text-btn" onClick={() => setPicking(true)}>
+            {d.area ? "Change" : "Choose"}
+          </button>
+        </div>
+        <p className="field-hint">
+          Buyers only see this city and an approximate distance. Never post your address; share
+          meeting details privately in messages.
+        </p>
+        <fieldset className="pickup-options">
+          <legend className="field-label">How can buyers get them?</legend>
+          <button
+            type="button"
+            className="inline-check"
+            role="checkbox"
+            aria-checked={d.pickup}
+            onClick={() => patch({ pickup: !d.pickup })}
+          >
+            <span className="check">{d.pickup && <Icon.Check />}</span>
+            Local pickup
+          </button>
+          <button
+            type="button"
+            className="inline-check"
+            role="checkbox"
+            aria-checked={d.shipping}
+            onClick={() => patch({ shipping: !d.shipping })}
+          >
+            <span className="check">{d.shipping && <Icon.Check />}</span>
+            Shipping, arranged with the buyer
+          </button>
+          {!d.pickup && !d.shipping && (
+            <p className="field-error">Choose local pickup, shipping or both.</p>
+          )}
+        </fieldset>
+      </section>
+      {picking && (
+        <LocationSheet
+          title="Listing location"
+          intro="Choose the city buyers will see. Your exact address is never shown."
+          withRadius={false}
+          initial={{ place: d.area, radius: null }}
+          onSave={(pref) => patch({ area: pref.place })}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </>
   );
 }
@@ -944,6 +989,9 @@ function PreviewStep({ d, patch, go }: Ctx) {
           <div className="preview-meta">
             <strong>{look.seller}</strong>
             <span className="item-meta">{look.occasion} · New seller</span>
+            <span className="item-meta">
+              {d.area?.label ?? "No location"} · {deliveryLabel(d)}
+            </span>
             <p className="caption small">{look.caption}</p>
             <button type="button" className="text-btn left" onClick={() => go(2)}>
               Edit pieces and caption
@@ -958,7 +1006,6 @@ function PreviewStep({ d, patch, go }: Ctx) {
             </span>
           </div>
           {items.map((i, n) => {
-            const { earn } = earnings(parsePrice(i.price));
             return (
               <article key={i.id} className="preview-card">
                 <div className="preview-card-top">
@@ -983,7 +1030,9 @@ function PreviewStep({ d, patch, go }: Ctx) {
                 <p className="preview-flaw">
                   <b>Condition notes.</b> {flawText(i)}
                 </p>
-                <p className="field-hint">You will earn {usd(earn)} after commission.</p>
+                <p className="field-hint">
+                  Asking price · {i.negotiable ? "open to offers" : "firm"}
+                </p>
                 <div className="edit-links">
                   <span className="field-hint">Piece {n + 1}</span>
                   <button type="button" className="text-btn" onClick={() => go(3)}>
@@ -1030,7 +1079,8 @@ function Success({ id, reset }: { id: string; reset: () => void }) {
         {look
           ? `${look.items.length} ${look.items.length === 1 ? "piece is" : "pieces are"}`
           : "Your pieces are"}{" "}
-        now shoppable on Discover and in search. We will let you know when someone buys.
+        now on Discover and in search. Interested buyers will message you; reply from Messages to
+        arrange pickup or shipping, then mark pieces Pending or Sold from your profile.
       </p>
       {look && (
         <img className="success-photo" src={photoUrl(look.image)} alt="Your published look" />
@@ -1100,7 +1150,11 @@ export function Sell() {
         : "Choose an occasion to continue.",
     3: "Review the suggestions and fill in brand, size, condition and times worn for each piece.",
     4: "For each piece, choose “No flaws” or describe what you see.",
-    5: "Enter a selling price for each piece.",
+    5: !selected(d).every(priceDone)
+      ? "Enter an asking price for each piece."
+      : !d.area
+        ? "Choose the city where your pieces are."
+        : "Choose local pickup, shipping or both.",
     6: "Confirm the information to publish.",
   };
 

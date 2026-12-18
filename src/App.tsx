@@ -1,14 +1,12 @@
 import { useEffect } from "react";
 import { BottomNav } from "./components/ui";
 import { Search } from "./pages/Search";
-import { Bag } from "./pages/Bag";
-import { Checkout } from "./pages/Checkout";
-import { OrderConfirmation, Orders } from "./pages/Orders";
 import { Discover } from "./pages/Discover";
 import { OutfitDetail } from "./pages/OutfitDetail";
 import { ProductDetail } from "./pages/ProductDetail";
 import { Profile } from "./pages/Profile";
-import { SalePage } from "./pages/Sales";
+import { Messages } from "./pages/Messages";
+import { SellerProfile } from "./pages/SellerProfile";
 import { Sell } from "./pages/Sell";
 import { Saved } from "./pages/Saved";
 import { EditListing } from "./pages/EditListing";
@@ -16,15 +14,18 @@ import { BoardPage } from "./pages/BoardPage";
 import { AuthScreen } from "./pages/Auth";
 import { useRoute, type Route } from "./router";
 import { StoreProvider, useStore } from "./store";
+import { MessagingProvider } from "./messaging";
 import { AuthProvider, requestSignIn, takeReturnTo, useAuth, type Gate } from "./auth";
 import "./detail.css";
+import "./shared.css";
+import "./messages.css";
 
-/** Screens that need an account. Guests can browse, search, view and use the (simulated) bag. */
+/** Screens that need an account. Guests can browse, search and view looks, pieces and sellers. */
 const GATED: Partial<Record<Route["name"], Gate>> = {
   sell: "sell",
   saved: "saved",
   profile: "profile",
-  sale: "profile",
+  messages: "messages",
   edit: "profile",
   board: "saved",
 };
@@ -42,14 +43,11 @@ function Screen() {
         ? "Search"
         : route.name === "sell"
           ? "Sell"
-          : route.name === "profile" ||
-              route.name === "orders" ||
-              route.name === "order" ||
-              route.name === "sale" ||
-              route.name === "edit" ||
-              authRoute
-            ? "Profile"
-            : "Discover";
+          : route.name === "messages"
+            ? "Messages"
+            : route.name === "profile" || route.name === "edit" || authRoute
+              ? "Profile"
+              : "Discover";
 
   // Once signed in, the log-in and sign-up screens hand back to where the person came from.
   // (Offline, the demo account is always signed in; the log-in screen explains that instead.)
@@ -63,15 +61,12 @@ function Screen() {
       discover: "Discover",
       outfit: "Shop the look",
       product: "Product",
-      bag: "Shopping bag",
-      checkout: "Checkout",
-      order: "Order confirmed",
-      orders: "Purchase history",
+      messages: "Messages",
+      seller: "Seller",
       saved: "Saved",
       search: "Search",
       sell: "Sell your look",
       profile: "Profile",
-      sale: "Sale",
       edit: "Edit listing",
       board: "Moodboard",
       login: "Log in",
@@ -90,10 +85,8 @@ function Screen() {
           {route.name === "discover" && <Discover />}
           {route.name === "outfit" && <OutfitDetail key={route.id} id={route.id} />}
           {route.name === "product" && <ProductDetail key={route.id} id={route.id} />}
-          {route.name === "bag" && <Bag />}
-          {route.name === "checkout" && <Checkout key={route.id ?? "bag"} itemId={route.id} />}
-          {route.name === "order" && <OrderConfirmation id={route.id} />}
-          {route.name === "orders" && <Orders />}
+          {route.name === "messages" && <Messages key={route.id ?? "inbox"} id={route.id} />}
+          {route.name === "seller" && <SellerProfile key={route.id} username={route.id} />}
           {route.name === "saved" && <Saved key={route.id ?? "saved"} tab={route.id} />}
           {route.name === "board" && (
             <BoardPage key={route.id} id={route.id} startEditing={route.edit} />
@@ -101,7 +94,6 @@ function Screen() {
           {route.name === "search" && <Search />}
           {route.name === "sell" && <Sell />}
           {route.name === "profile" && <Profile key={route.id ?? "home"} tab={route.id} />}
-          {route.name === "sale" && <SalePage id={route.id} />}
           {route.name === "edit" && <EditListing key={route.id} id={route.id} />}
           {authRoute && (
             <AuthScreen
@@ -131,7 +123,9 @@ function AccountStore() {
   const ns = mode === "local" ? "local" : (account?.userId ?? "guest");
   return (
     <StoreProvider key={ns} ns={ns} account={account} onAuthRequired={requestSignIn}>
-      <Screen />
+      <MessagingProvider key={ns} ns={ns} account={account}>
+        <Screen />
+      </MessagingProvider>
     </StoreProvider>
   );
 }

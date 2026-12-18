@@ -179,17 +179,14 @@
   font-variation-settings: "opsz" 14;
 }
 
-.bag-button {
+.header-action,
+.header-spacer {
   display: grid;
   width: 40px;
   height: 40px;
+  flex: none;
   place-items: center;
   cursor: pointer;
-}
-
-.bag-button img {
-  width: 24px;
-  height: 24px;
 }
 
 .occasion-scroll {
@@ -410,7 +407,8 @@
 
 .nav-item {
   display: flex;
-  width: 64px;
+  min-width: 0;
+  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   gap: 4px;

@@ -1,7 +1,10 @@
 # OOTDed
 
-A secondhand fashion marketplace through outfit sharing. Sellers post a photo of a whole outfit,
-tag each piece in it, and every tagged piece becomes a listing that shoppers can buy on its own.
+A peer-to-peer fashion discovery and local resale marketplace built on outfit sharing. Sellers
+post a photo of a whole outfit and tag each piece in it; every tagged piece becomes a listing with
+an asking price and an approximate location. Buyers discover pieces through real looks, save
+them, and message the seller to arrange local pickup or shipping. OOTDed never handles money:
+there is no cart, checkout or payment processing.
 
 **Live app: https://ootded.netlify.app** (best on a phone; on a computer it shows as a centred
 phone-width column). SI 535 Vibe Coding final project.
@@ -12,9 +15,10 @@ Secondhand shopping usually means scrolling through flat photos of single garmen
 hanger, which makes it hard to picture how a piece is actually worn. Meanwhile people already
 share their "outfit of the day" (OOTD) on social media, but the clothes in those photos can't be
 bought. OOTDed joins the two: the outfit photo *is* the storefront. Shoppers discover pieces
-through real looks, see how they are styled, save looks and pieces into moodboards for an
-occasion, and ask the seller to hold a piece; sellers get a simple way to resell the clothes
-they have already photographed.
+through real looks, see how they are styled, find what is for sale nearby, save looks and
+pieces into moodboards for an occasion, and message the seller directly; sellers get a simple
+way to resell the clothes they have already photographed. Like a local marketplace, buyer and
+seller agree on price, pickup or shipping, and payment between themselves.
 
 This is a standalone React + Vite web app backed by Supabase. It started as a Figma Make
 prototype but no longer depends on Figma in any way.
@@ -23,24 +27,36 @@ prototype but no longer depends on Figma in any way.
 
 - **Accounts:** sign-up, log-in, log-out, sessions that survive reloads; guests can browse and
   search, while selling, saving and the profile ask them to log in.
-- **Profiles:** display name, bio, ship-from city/state (ZIP kept private), profile photo.
+- **Profiles:** display name, bio, city/state (ZIP kept private), profile photo, location
+  preferences; public seller pages (`#/seller/<username>`).
 - **Outfit sharing and listings:** a 6-step Sell flow uploads an outfit photo, tags each piece
-  and publishes one listing per piece (price, size, condition, description, photos); share links.
-- **Discovery:** For You feed ranked from your likes, saves and chosen styles; occasion feeds;
-  search with filters and sorting.
+  and publishes one listing per piece (asking price, negotiable or firm, size, condition,
+  description, photos, approximate city, local pickup and/or shipping arranged with the buyer);
+  share links.
+- **Discovery:** For You feed ranked from your likes, saves and chosen styles; a **Nearby** feed
+  (closest first, within 5–100 miles or all locations); occasion feeds; search with filters
+  (including distance) and sorting (including nearest first). Set your location by city or ZIP,
+  or with **Use My Current Location** (only with permission, snapped to the nearest city).
+- **Private messaging:** **Message Seller** on any piece or seller page opens a chat that starts
+  with a preview of the piece (photo, name, asking price, availability) and a safety notice;
+  quick messages; an inbox with photos, last message, time and unread counts; block and report.
+  The built-in demo sellers reply automatically.
 - **Social:** likes with counts and comments on looks.
 - **Saved looks, saved pieces and moodboards:** moodboards are editable collages; add saved
   looks, pieces and your own images, then move, resize, rotate, layer and recolour the
   background; autosaved and identical on every device.
-- **Seller tools:** availability (Available / Reserved / Sold), edit or remove a listing,
-  purchase requests that the seller accepts (piece becomes Reserved) or declines.
-- **Simulated commerce:** bag, checkout, payment, orders and sales, clearly labelled as demo.
+- **Seller tools:** status set by hand (**Available / Pending / Sold**), edit or remove a
+  listing, Active / Pending / Sold lists on the profile.
+- **No transactions:** no cart, checkout, payments, commissions, platform shipping, escrow or
+  buyer protection. Product pages say so, and every conversation opens with this notice:
+  "OOTDed connects buyers and sellers but does not process payments or provide transaction
+  protection. Please use caution when arranging payments or meeting in person."
 
-> **Project status: all six MVP features are in.** Accounts and profiles, listings with photo
-> uploads, outfit sharing, discovery and search, saved items and moodboards, and seller
-> availability management are stored in Supabase and protected by row-level security. Guests can
-> browse and search; selling, saving and the profile need an account. Checkout, payments, orders
-> and sales are simulated and labelled as such. See [Known limitations](#known-limitations).
+> **Project status.** Accounts and profiles, listings with photo uploads, outfit sharing,
+> discovery and search, saved items and moodboards, seller status management and private
+> messages are stored in Supabase and protected by row-level security. Guests can browse,
+> search and view sellers; selling, saving, messaging and the profile need an account.
+> Locations are approximate (city centres) by design. See [Known limitations](#known-limitations).
 
 ## Tech stack
 
@@ -116,6 +132,8 @@ real database and real accounts, set up Supabase as described next.
    tables, the row-level security policies and the table privileges.
 3. Open another new query, paste the whole of `supabase/seed.sql` and click **Run**. This loads
    the 12 demo sellers, 12 looks and 34 pieces. It is safe to run again: it resets the demo data.
+   (It also works after all the migrations below; the location fields are filled in by whichever
+   runs last.)
 4. Open another new query, paste the whole of
    `supabase/migrations/20261127000000_auth_profiles.sql` and click **Run**. This creates each new
    user's profile automatically at sign-up and makes usernames permanent.
@@ -136,11 +154,19 @@ real database and real accounts, set up Supabase as described next.
    and click **Run**. This adds likes and comments (public to read, written only as yourself)
    and some activity from the demo sellers.
    Then run `supabase/migrations/20261201000000_requests_and_preferences.sql`: purchase requests
+   (since retired)
    (buyer asks, seller accepts or declines; readable only by the two of them, changed only
    through checked database functions) and private style preferences for the For You feed.
    Then run `supabase/migrations/20261202000000_moodboard_canvas.sql`: moodboards become
    collage canvases (one row per element with position, size, rotation and layer; a background
    colour per board; owner-only). Existing moodboard contents are copied onto the canvases.
+   Finally run `supabase/migrations/20261218000000_local_marketplace.sql`: the local
+   marketplace. It adds each look's approximate area (city label and city-centre coordinates,
+   rounded), pickup/shipping options and per-piece "negotiable"; renames the `reserved` status
+   to `pending`; retires the purchase-request functions; and adds private messaging
+   (`conversations`, `messages`, `blocks`, `reports`, all with RLS, read only by the two people
+   involved and written only through checked functions). It also gives the demo looks their
+   areas. Safe to run more than once. **An existing project only needs this one script.**
 8. Copy `.env.example` to `.env.local` and fill in the values from **Project Settings → API**:
 
    ```bash
@@ -201,12 +227,13 @@ is reached.
   **Resend confirmation email** button), each get their own explanation.
 - **Sessions** are kept in the browser and refreshed automatically, so you stay logged in across
   reloads until you choose **Profile → Settings → Log out**.
-- **Guests** can browse looks, open products, search and filter. **Sell**, **Saved**,
-  **Profile** and the save (bookmark) buttons show the log-in screen instead, and after logging
-  in you return to where you were.
-- **Profile → Settings** edits the display name, bio and ship-from address, saved to the database
-  with **Save profile**. Shoppers see your city and state; the ZIP code is private. The profile
-  photo is uploaded to Storage as soon as you pick it.
+- **Guests** can browse looks, open products and seller pages, search and filter. **Sell**,
+  **Messages**, **Saved**, **Profile**, **Message Seller** and the save (bookmark) buttons show
+  the log-in screen instead, and after logging in you return to where you were.
+- **Profile → Settings** edits the display name, bio and your area (city, state, private ZIP),
+  saved to the database with **Save profile**, and your browsing location. Shoppers see your city
+  and state; the ZIP code is private. The profile photo is uploaded to Storage as soon as you
+  pick it.
 - **Moodboards are fashion collages, made canvas-first.** **Saved → Moodboards → + Create new
   moodboard**: name it and it opens as a blank canvas in the editor. **+ Add content** opens a
   picker with three tabs (**Saved Outfits**, **Saved Pieces**, **Upload Images**); select as
@@ -221,30 +248,46 @@ is reached.
   account to any device. New accounts start with four moodboards (Vacation, Graduation,
   Birthday, Everyday Style). Changes appear instantly; if one can't be saved, a message says so
   and the screen reloads your saves from the database.
-- The bag and the simulated orders and sales stay in the browser, separately for each account.
+- Your browsing location, recent searches and the Sell draft stay in the browser, separately for
+  each account.
 
 **Listings and sharing.**
 
-- **Sell** walks through photo, pieces, details, condition, price and preview. **Publish**
+- **Sell** walks through photo, pieces, details, condition, price & pickup and preview. Step 5
+  sets each piece's asking price (and whether it's negotiable), the look's city (suggested from
+  your browsing location or profile; never an address) and local pickup and/or shipping.
+  **Publish**
   uploads the outfit photo and any piece photos to the `photos` bucket (in the seller's own
   folder) and creates the look and one listing per tagged piece in the database. If anything
   fails, whatever was already created is removed again and the draft is kept, with a message
   explaining what went wrong.
 - New looks appear at the top of **Discover**, in **Search**, and under **Profile → My Looks /
-  Active Listings** for the seller, on every device. Sellers can't buy their own pieces.
-- **Availability:** under **Profile → Active Listings**, each piece has a status menu:
-  **Available**, **Reserved** (on hold for a buyer, can't be added to a bag) or **Sold**. The
-  change is saved to the database and shown to every shopper. Pieces marked Sold move to a
-  **Marked as sold** list, where they can be set back to Available.
-- **Edit or remove a listing:** **Profile → Active Listings → Edit** changes a piece's title,
-  brand, size, condition, prices, description, measurements, flaws and photos. **Remove this
-  piece** deletes it (and the whole look, if it was the last piece), photos included.
-- **Purchase requests:** on an available piece, **Request to buy** (with an optional message)
-  asks the seller to hold it. Sellers answer under **Profile → Requests** with **Accept** (the
-  piece becomes Reserved and other pending requests for it are declined) or **Decline**; buyers
-  follow the status there and on the piece, and can cancel while it is pending. The accepted
-  buyer can then complete the (simulated) checkout for the reserved piece; nobody else can. No
-  payment is taken. Requests to the built-in demo sellers never get an answer.
+  Active** for the seller, on every device. Sellers can't message themselves about their own
+  pieces.
+- **Status:** under **Profile → Active / Pending / Sold** (and on **Edit listing**), each piece
+  has a status: **Available**, **Pending** (a handover is being arranged) or **Sold**. The seller
+  sets it by hand; OOTDed doesn't verify sales. The change is saved to the database and shown to
+  every shopper. Sold pieces can be set back to Available.
+- **Edit or remove a listing:** **Edit** changes a piece's title, brand, size, condition, asking
+  price, negotiable, description, measurements, flaws and photos, and the look's city and
+  pickup/shipping options. **Remove this piece** deletes it (and the whole look, if it was the
+  last piece), photos included.
+- **Location:** the location bar at the top of **Discover** shows where you browse from and how
+  far (5, 10, 25, 50 or 100 miles, or all locations); tap **Change** to type a city or ZIP or use
+  your current location (asked only when you tap it, then snapped to the nearest known city;
+  coordinates are never stored). **Nearby** lists looks with pieces for sale inside the radius,
+  closest first. Listings show the city and an approximate distance between city centres
+  ("Under 5 mi", "12 mi"). In **Search**, **Filters → Distance** and the **Nearest first** sort
+  combine with every other filter.
+- **Messages:** **Message Seller** (product page) or **Message** (seller page) opens or reuses a
+  private conversation; from a product it carries a preview of the piece, with its current price
+  and status. Quick messages ("Hi! Is this still available?", "Would you be open to negotiating
+  the price?", "Where are you located?", "Is local pickup available?") fill the message box.
+  The inbox shows each person's photo and name, the piece, the last message, its time and unread
+  counts; the **Messages** tab shows the total unread. The chat's **⋯** menu views the profile,
+  blocks/unblocks or reports the user (with a reason); blocking stops messages both ways. Open
+  chats check for new messages every few seconds, the inbox every 20 seconds. Demo sellers
+  reply automatically (a few keyword-based answers) so the flow can be tried alone.
 - **For You** is ranked once per visit and keeps that order: saving, liking or adding to a
   moodboard never reshuffles the feed or moves the scroll position. New likes and saves count
   the next time the app is opened or the For You tab is tapped again. It ranks looks by a simple taste profile: styles picked under **Profile → Settings →
@@ -253,16 +296,19 @@ is reached.
 - **Share this look** on any look opens the phone's share sheet, or copies a link to the look
   on computers. Anyone with the link can view and shop it, without an account.
 
-**Database layout.** `profiles` (public seller profile) and `profile_private` (ship-from
-address), `outfits` (a shared outfit photo) and `items` (each tagged piece, with price, size,
-condition, description and an `available` / `reserved` / `sold` / `hidden` status),
+**Database layout.** `profiles` (public seller profile) and `profile_private` (city, state, ZIP),
+`outfits` (a shared outfit photo, with its approximate area and pickup/shipping options) and
+`items` (each tagged piece, with asking price, negotiable, size, condition, description and an
+`available` / `pending` / `sold` / `hidden` status),
 `item_photos`, `saved_outfits`, `saved_items`, `boards` (with a background colour) and
 `board_elements` (one row per collage element: position, size, rotation, layer), `outfit_likes`,
-`outfit_comments` and `purchase_requests`; style preferences are a column of `profile_private`. (`board_outfits` and
-`board_items` are legacy and no longer written.) Anyone can read the catalog, likes and
-comments; only a piece's seller can change it; saves, moodboards and private profile data are
-visible only to their owner; requests only to their buyer and seller. Checkout, payments,
-orders and sales are simulated and have no tables.
+`outfit_comments`, `conversations`, `messages`, `blocks` and `reports`; style preferences are a
+column of `profile_private`. (`board_outfits`, `board_items` and `purchase_requests` are legacy
+and no longer written.) Anyone can read the catalog, likes and comments; only a piece's seller
+can change it; saves, moodboards and private profile data are visible only to their owner;
+conversations and messages only to the two people in them; blocks only to the person who
+blocked; reports to nobody (they are for the project owner, in the dashboard). There are no
+tables for orders or payments: OOTDed doesn't process transactions.
 
 **Changing the demo data.** Edit `src/data.ts`, then regenerate the seed and run it again in the
 SQL Editor:
@@ -305,20 +351,24 @@ or `pnpm preview`. There are two groups:
   checks that every main screen renders with no console errors and no third-party requests,
   that photos and fonts load from the app itself, that the app works under a sub-path
   (`BASE_PATH=/ootded/`), and that the core flows work: browsing looks, search and filters,
-  saving a look, editing the profile, starting the sell flow, and the clearly labelled
-  simulated checkout.
+  saving a look, editing the profile, starting the sell flow, that there is no cart or checkout,
+  messaging a seller (item preview, safety notice, quick message, demo reply, inbox), blocking
+  and reporting, and location (set a ZIP, Nearby closest first, distances, the distance filter
+  and sort in Search).
 - **`supabase`** (runs only when `.env.local` is set up, `tests/supabase`): builds against your
   project and checks:
   - the database catalog matches the bundled demo data field for field, the screens work on
     database data, and a retry screen appears if the database can't be reached;
   - anonymous visitors can read the catalog but cannot create, change or delete listings, change
-    seller ratings, or read or write anyone's saves, moodboards or private details;
+    seller ratings, read or write anyone's saves, moodboards, private details or messages, or
+    call the messaging functions;
   - the account screens (guests being asked to log in, the sign-up and confirmation-link flows,
     with Supabase's email requests intercepted so no real emails are sent).
 
   Optional, skipped by default: account tests that log in with two real, confirmed test
-  accounts (log-in/log-out, profile saving, and that one user can't read or change another's
-  data). To run them, create two users in **Authentication → Users → Add user** with **Auto
+  accounts (log-in/log-out, profile saving, that one user can't read or change another's
+  data, and that messages are private to the two people in a conversation and blocking stops
+  replies). To run them, create two users in **Authentication → Users → Add user** with **Auto
   Confirm User** ticked, and add `E2E_USER_A_EMAIL`, `E2E_USER_B_EMAIL` and `E2E_PASSWORD` to
   `.env.local`.
 
@@ -367,20 +417,20 @@ src/
   api/profile.ts      Loads and saves the signed-in user's profile and photo
   api/saves.ts        Saved looks and pieces, moodboards, seller status changes
   api/social.ts       Likes and comments
-  api/requests.ts     Purchase requests (send, accept/decline, cancel)
+  api/messages.ts     Conversations, messages, block and report (database functions)
+  messaging.tsx       Messaging state (Supabase, or this browser offline), demo replies
+  location.ts         Bundled US cities + ZIP prefixes, distances, "Use My Current Location"
   recommend.ts        For You ranking from likes, saves and style preferences
   board.ts            Moodboard canvas model (elements, swatches, layout helpers)
   components/BoardCanvas.tsx  The collage canvas: view, or drag/resize/rotate to edit
   pages/BoardPage.tsx One moodboard: view and edit, add sheet, background colours
   search.ts           Search, filters and sorting
   sell.ts             Listing draft, photo processing, validation
-  commerce.ts         Bag, shipping and checkout helpers (simulated payments)
-  sales.ts            Seller-side sales (simulated)
   pages/              One component per screen (Auth.tsx: log-in and sign-up)
   components/         Shared UI pieces
   *.css               Styles for each area of the app
 supabase/
-  migrations/         Schema, row-level security, sign-up trigger, photo storage
+  migrations/         Schema, row-level security, sign-up trigger, photo storage, messaging
   seed.sql            Demo catalog (generated by scripts/generate-seed.ts)
 scripts/generate-seed.ts
 tests/e2e/            Playwright tests on bundled data
@@ -395,24 +445,30 @@ deployed site (https://ootded.netlify.app) with fresh accounts against the real 
 buyer/seller check and a 10-step moodboard creation check, all passing with the "Powered by
 Netlify" badge visible, plus a crawl of every
 screen (as a guest and signed in) with no console errors, failed requests or broken images.
+The local-marketplace features (Dec 2026) are covered by the bundled Playwright tests and by
+running the SQL migration against a local Postgres (PGlite) with two test users; they still need
+a live check once `20261218000000_local_marketplace.sql` has been run on the Supabase project.
 
 | Feature | Status |
 | --- | --- |
 | **MVP:** sign-up, log-in, log-out, staying logged in across reloads | Verified live |
-| **MVP:** profile editing (name, bio, ship-from), profile photo upload | Verified live |
+| **MVP:** profile editing (name, bio, city/state), profile photo upload | Verified live |
 | **MVP:** listings with photos, price, size, condition, description | Verified live (6-step Sell flow; outfit and piece photos in Storage) |
+| Listing asking price, negotiable, approximate city, local pickup / shipping | Tested (bundled tests, local Postgres) |
+| Location: city/ZIP or current location, radius, Nearby feed, distance filter and sort, distance on listings | Tested (bundled tests) |
+| Private messages: item preview, safety notice, quick messages, inbox with unread counts, demo replies | Tested (bundled tests, local Postgres) |
+| Block and report users | Tested (bundled tests, local Postgres) |
+| Seller pages with Message, Block and Report | Tested (bundled tests) |
 | **MVP:** outfit sharing with linked listings | Verified live (look → its pieces → product page; share link) |
 | **MVP:** discovery, search, filtering | Verified live (search runs in the browser over the loaded catalog) |
 | **MVP:** saved looks, pieces and moodboards, on another device | Verified live |
 | Moodboard collages: create, add looks, pieces and your images; move, resize, rotate, layer, background; autosave across devices | Verified live (phone and desktop) |
-| **MVP:** seller availability (Available / Reserved / Sold), seen by a guest | Verified live |
+| **MVP:** seller status (Available / Pending / Sold), seen by a guest | Verified live as Available / Reserved / Sold; renamed Pending |
 | Likes and like counts on looks | Verified live |
 | Comments on looks (post, persist, delete your own) | Verified live |
-| Purchase requests (send with message, status, cancel) | Verified live |
-| Seller accepts (piece reserved, buyer can check out) or declines | Verified live |
 | Personalized For You recommendations | Verified live (style preference → matching looks first) |
 | Editing a listing (details, price, photos) and removing it | Verified live |
-| Checkout, payments, orders, sales, shipping | **Simulated** and labelled "Demo" / "Simulated" |
+| Cart, checkout, payments, commissions, shipping labels, buyer protection | **Removed**: OOTDed only connects buyers and sellers |
 | "AI" piece detection when selling | **Simulated**: preset tag positions + colour sampling |
 | Mobile app experience | Phone layout on every screen; installable (Add to Home Screen) |
 
@@ -426,10 +482,22 @@ This is a course project, deliberately kept simple. Known gaps:
   email address, unverified. Fine for a class demo, not for a real marketplace.
 - **Search** and filters run in the browser over the catalog loaded at startup (fine for a
   class-sized catalog). Other people's new listings and status changes appear after a reload.
-- **Simulated by design:** checkout, payments, orders, sales and shipping, and the "AI" piece
-  detection. Buying a piece marks it sold only for the buyer, not in the database.
-- **Requests don't notify anyone.** Sellers see new requests (with a count) in Profile →
-  Requests after the app loads; there are no emails or push notifications.
+- **No transactions, by design.** OOTDed doesn't process payments, arrange shipping or offer
+  buyer protection; buyers and sellers agree on everything in messages. Statuses (Pending, Sold)
+  are set by the seller and not verified. The "AI" piece detection is simulated.
+- **Approximate locations only.** Distances are between city centres from a bundled list of
+  about 75 US cities (Southeast Michigan in detail) and their ZIP prefixes, so they are rough
+  ("Under 5 mi", "12 mi"); a ZIP or city that isn't in the list isn't recognised (type a nearby
+  city instead). "Use My Current Location" snaps to the nearest listed city. No geocoding
+  service is used, so no location data leaves the browser except the city chosen for a listing.
+- **Messages are polled, not pushed.** An open chat checks for new messages every 4 seconds and
+  the inbox every 20 seconds; there are no email or push notifications. Demo sellers' replies are
+  canned, keyword-based answers. Reports are stored for the project owner to read in the
+  Supabase dashboard; there is no moderation screen. Offline (no Supabase), conversations are
+  kept in the browser.
+- **Before the local_marketplace SQL is run**, the deployed app still loads the catalog (using
+  each seller's profile city for distances) but messaging shows a "run the migration" message
+  and new listings can't be published.
 - **Recommendations are a simple ranking**, not machine learning, and don't include other
   people's activity.
 - **Likes and comments** load when the app opens; other people's new likes appear after a
@@ -439,8 +507,8 @@ This is a course project, deliberately kept simple. Known gaps:
   Netlify first; turn it off for a public demo.
 - **Testing.** The automated two-account Playwright tests are optional and skipped by default.
   Row-level security is tested automatically for anonymous visitors; the signed-in rules were
-  exercised by the scripted live checks (for example, a buyer can't answer a request and a
-  seller can't request their own piece), not by a full automated suite.
+  exercised by the scripted live checks and, for messaging, by running the migration against a
+  local Postgres with two test users, not by a full automated suite against Supabase.
 - **"Powered by Netlify" badge.** Netlify's free plan pins a small badge to the bottom-right
   corner of the deployed site (removing it needs a paid plan). On screens narrower than 876px
   the layout leaves a 44px strip below the bottom navigation and below the buttons of every
@@ -455,7 +523,7 @@ This is a course project, deliberately kept simple. Known gaps:
 - **One JavaScript bundle.** The app is not code-split (Vite warns about the chunk size), so the
   first load is a little slower on slow connections.
 - **Old browser data.** Looks published before Phase 3 lived only in the browser and are no
-  longer shown.
+  longer shown. Bag, order and sales data from the earlier simulated checkout is ignored.
 
 ## Roadmap
 
@@ -473,6 +541,8 @@ This is a course project, deliberately kept simple. Known gaps:
    accept/decline, For You recommendations, editing and removing listings.
 7. **Phase 6, collage moodboards and deployment (done):** canvas-first moodboard editor;
    deployed on Netlify and verified live.
+8. **Phase 7, local resale marketplace (done):** removed the cart, checkout, payments, orders,
+   sales and purchase requests; added private messaging (with block and report), location-based
+   discovery and listings with asking price, approximate city and pickup/shipping.
 
-Checkout, payments and order management stay simulated and clearly labelled; they are outside
-the MVP scope.
+Payments, escrow, platform shipping and buyer protection are deliberately out of scope.

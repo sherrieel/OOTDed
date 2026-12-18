@@ -147,7 +147,7 @@ export async function deleteBoard(id: string) {
   check(error, "delete the moodboard");
 }
 
-/** A seller changes one of their pieces to Available, Reserved or Sold. */
+/** A seller changes one of their pieces to Available, Pending or Sold. */
 export async function updateItemStatus(itemId: string, status: Status) {
   const { data, error } = await db().from("items").update({ status }).eq("id", itemId).select("id");
   check(error, "update the status");

@@ -260,7 +260,7 @@
   filter: grayscale(1);
   opacity: 0.6;
 }
-.item-card.is-reserved .item-card-image {
+.item-card.is-pending .item-card-image {
   opacity: 0.8;
 }
 .card-status {

@@ -1,4 +1,5 @@
 import type { Outfit } from "../data";
+import type { Place } from "../location";
 import { supabase } from "../lib/supabase";
 import { photoPath, removePhotos, uploadPhoto } from "./photos";
 import { buildOutfit, type Draft } from "../sell";
@@ -12,6 +13,8 @@ function friendly(message: string) {
     return "Photo storage isn’t set up yet (run the photo_storage SQL migration).";
   if (/row-level security|JWT|expired/i.test(message))
     return "Your session has expired. Log in again, then publish.";
+  if (/area_label|negotiable|pickup|schema cache/i.test(message))
+    return "Listing locations aren’t set up yet (run the local_marketplace SQL migration).";
   if (/check constraint|too long/i.test(message))
     return "Some details are too long or in the wrong format. Shorten them and try again.";
   return message;
@@ -53,6 +56,11 @@ export async function publishListing(d: Draft, account: Account): Promise<Outfit
         tags: look.tags,
         styles: look.styles ?? [],
         is_tall: look.tall,
+        area_label: look.area?.label ?? "",
+        area_lat: look.area ? Math.round(look.area.lat * 100) / 100 : null,
+        area_lng: look.area ? Math.round(look.area.lng * 100) / 100 : null,
+        pickup: look.pickup ?? true,
+        shipping: look.shipping ?? true,
       })
       .select("id")
       .single();
@@ -82,6 +90,7 @@ export async function publishListing(d: Draft, account: Account): Promise<Outfit
           tag_y: Math.min(100, Math.max(0, i.tag[1])),
           zoom: i.zoom,
           untagged: !!i.untagged,
+          negotiable: !!i.negotiable,
         })),
       )
       .select("id, position");
@@ -127,6 +136,11 @@ export interface ListingEdits {
   desc: string;
   measure: string;
   flaws: string;
+  negotiable: boolean;
+  /** Look-level: the approximate area and how the buyer can get the pieces. */
+  area: Place;
+  pickup: boolean;
+  shipping: boolean;
   /** The piece's photos in order: existing URLs to keep, plus new photos as data URLs. */
   photos: string[];
 }
@@ -136,6 +150,7 @@ export interface ListingEdits {
  * removed ones are deleted from Storage). Returns the saved photo URLs, in order.
  */
 export async function updateListing(
+  outfitId: string,
   itemId: string,
   before: string[],
   edits: ListingEdits,
@@ -161,11 +176,23 @@ export async function updateListing(
         description: edits.desc.trim().slice(0, 1000),
         measurements: edits.measure.trim(),
         flaws: edits.flaws.trim(),
+        negotiable: edits.negotiable,
       })
       .eq("id", itemId)
       .select("id");
     if (error) throw new Error(error.message);
     if (!data.length) throw new Error("Only the seller can edit this listing.");
+    const { error: lookError } = await supabase
+      .from("outfits")
+      .update({
+        area_label: edits.area.label,
+        area_lat: Math.round(edits.area.lat * 100) / 100,
+        area_lng: Math.round(edits.area.lng * 100) / 100,
+        pickup: edits.pickup,
+        shipping: edits.shipping,
+      })
+      .eq("id", outfitId);
+    if (lookError) throw new Error(lookError.message);
 
     const { error: delError } = await supabase.from("item_photos").delete().eq("item_id", itemId);
     if (delError) throw new Error(delError.message);

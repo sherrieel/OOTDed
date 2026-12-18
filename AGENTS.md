@@ -1,6 +1,7 @@
 # OOTDed
 
-Secondhand fashion marketplace through outfit sharing. Standalone React + Vite + TypeScript app
+Peer-to-peer fashion discovery and local resale marketplace through outfit sharing. No financial
+transactions: buyers message sellers and arrange pickup/shipping themselves. Standalone React + Vite + TypeScript app
 (no Figma Make dependency). See README.md for setup, scripts and roadmap.
 
 ## Commands
@@ -29,10 +30,18 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
   `catalogMapping.ts` maps rows onto the existing `Outfit` / `Item` types, `listings.ts`
   publishes a Sell draft (Storage uploads + outfit/items/item_photos rows, rolled back on failure),
   `photos.ts` uploads to the public `photos` bucket under `<user id>/`, `profile.ts` profile + avatar,
-  `social.ts` likes and comments, `requests.ts` purchase requests (RPCs; buyer/seller only), `saves.ts` saved looks/pieces, moodboards and seller status changes (store applies changes
+  `social.ts` likes and comments, `messages.ts` conversations/messages/block/report (RPCs only),
+  `saves.ts` saved looks/pieces, moodboards and seller status changes (store applies changes
   optimistically and queues these calls in order; failures show `syncError`)
 - `supabase/migrations/`: schema + RLS (applied via the SQL Editor); `supabase/seed.sql` generated
-- `src/search.ts`, `src/sell.ts`, `src/commerce.ts`, `src/sales.ts`, `src/recommend.ts` (For You): domain logic
+- `src/search.ts`, `src/sell.ts`, `src/recommend.ts` (For You): domain logic
+- `src/location.ts`: bundled US cities + ZIP prefixes, distances, geolocation snapped to a city.
+  Only city-level places are stored or shown, never exact coordinates or addresses; no external
+  geocoding (the bundled tests forbid third-party requests)
+- `src/messaging.tsx`: `MessagingProvider` / `useMessaging` (Supabase RPCs, or `localStorage`
+  offline), demo-seller auto replies; `pages/Messages.tsx` (inbox + chat), `pages/SellerProfile.tsx`
+- Statuses are `available | pending | sold` (DB enum also has `hidden`); `toStatus()` maps the
+  legacy `reserved`
 - `src/pages/*`, `src/components/*`: screens and shared UI (`Comments.tsx`, `LikeButton` in `ui.tsx`)
 - Moodboards: `src/board.ts` (element model, percent-based positions), `BoardCanvas.tsx`,
   `pages/BoardPage.tsx` (`#/board/<id>`); stored in `board_elements` + `boards.background`
@@ -58,7 +67,8 @@ Secondhand fashion marketplace through outfit sharing. Standalone React + Vite +
   referenced throughout the CSS; keep them.
 - Never hard-code `/assets/...`: use `assetUrl(file)` from `src/data.ts` (or
   `import.meta.env.BASE_URL`) so the app works under a sub-path.
-- Checkout, payments, orders and sales are simulated and must stay clearly labelled as such.
+- Never add a cart, checkout, payment processing, commissions, escrow, platform shipping or buyer
+  protection. Every conversation shows `SAFETY_NOTICE` (`src/messaging.tsx`) verbatim.
 - Keep it simple: this is a course project. Prefer finishing MVP features over new infrastructure
   or large test suites; document limitations in README "Known limitations".
 - Never commit `.env.local` or any Supabase secret key / database password. Only the publishable

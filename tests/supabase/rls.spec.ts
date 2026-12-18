@@ -59,10 +59,35 @@ test("private tables are not readable or writable anonymously", async ({ page })
     "boards",
     "board_outfits",
     "board_items",
+    "conversations",
+    "messages",
+    "blocks",
+    "reports",
   ]) {
     const read = await rest(page, `${table}?select=*`);
     expect(isDenied(read), `${table}: ${JSON.stringify(read)}`).toBe(true);
   }
   const save = await rest(page, "saved_items", { method: "POST", body: { item_id: "sofia-1" } });
   expect(isDenied(save), JSON.stringify(save)).toBe(true);
+});
+
+test("anonymous visitors cannot start conversations, send messages, block or report", async ({
+  page,
+}) => {
+  const someone = "00000000-0000-4000-8000-000000000001";
+  for (const [fn, body] of [
+    ["start_conversation", { p_recipient: someone }],
+    ["send_message", { p_conversation: someone, p_body: "hi" }],
+    ["my_conversations", {}],
+    ["block_user", { p_profile: someone }],
+    ["report_user", { p_profile: someone, p_conversation: null, p_reason: "spam" }],
+  ] as const) {
+    const res = await rest(page, `rpc/${fn}`, { method: "POST", body });
+    expect(isDenied(res), `${fn}: ${JSON.stringify(res)}`).toBe(true);
+  }
+  const insert = await rest(page, "messages", {
+    method: "POST",
+    body: { conversation_id: someone, sender_id: someone, body: "hi" },
+  });
+  expect(isDenied(insert), JSON.stringify(insert)).toBe(true);
 });

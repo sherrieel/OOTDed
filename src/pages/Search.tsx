@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { assetUrl, money, outfits, photoUrl } from "../data";
+import { distanceLabel } from "../location";
 import { FilterSheet } from "../components/FilterSheet";
 import { Header, ItemCrop, SaveButton, StatusBadge } from "../components/ui";
 import {
@@ -31,7 +32,12 @@ const trending = [
 
 export function ItemCard({ hit, extra }: { hit: ItemHit; extra?: React.ReactNode }) {
   const { savedItems, toggleItem } = useStore();
-  const { item, outfit, status } = hit;
+  const { item, outfit, status, miles } = hit;
+  const where = outfit.area
+    ? miles !== null
+      ? `${outfit.area.label} · ${distanceLabel(miles)}`
+      : outfit.area.label
+    : outfit.location;
   return (
     <article className={`item-card is-${status}`}>
       <div className="item-card-photo">
@@ -45,7 +51,7 @@ export function ItemCard({ hit, extra }: { hit: ItemHit; extra?: React.ReactNode
         />
         {status !== "available" && (
           <span className={`card-status status-${status}`}>
-            {status === "sold" ? "Sold" : "Reserved"}
+            {status === "sold" ? "Sold" : "Pending"}
           </span>
         )}
       </div>
@@ -59,6 +65,7 @@ export function ItemCard({ hit, extra }: { hit: ItemHit; extra?: React.ReactNode
           <b>{money(item.price)}</b>
           {item.retail > 0 && <s>{money(item.retail)}</s>}
         </span>
+        {where && <span className="item-place">{where}</span>}
         <StatusBadge status={status} />
       </a>
       {extra}
@@ -231,28 +238,32 @@ export function Search() {
     resetFilters,
     resetSearch,
     addRecent,
-    purchased,
     toggleFilter,
+    location,
   } = useStore();
   const [open, setOpen] = useState(false);
   const f = search.filters;
   const n = filterCount(f);
   const active = search.query.trim() !== "" || n > 0 || search.showAll;
-  const result = useMemo(() => runSearch(search, purchased), [search, purchased]);
+  const result = useMemo(() => runSearch(search, location), [search, location]);
   const looksMode = search.mode === "looks";
   const count = looksMode ? result.looks.length : result.items.length;
 
-  type Chip = { key: ArrayKey | "price"; value?: string; label: string };
+  type Chip = { key: ArrayKey | "price" | "distance"; value?: string; label: string };
   const chips = (Object.keys(f) as (keyof typeof f)[]).flatMap<Chip>((k) =>
-    k === "price"
-      ? f.price
-        ? [{ key: "price" as const, label: priceBands.find((b) => b.id === f.price)!.label }]
+    k === "distance"
+      ? f.distance !== null && location.place
+        ? [{ key: "distance" as const, label: `Within ${f.distance} mi` }]
         : []
-      : f[k].map((v) => ({
-          key: k,
-          value: v,
-          label: k === "availability" ? v.charAt(0).toUpperCase() + v.slice(1) : v,
-        })),
+      : k === "price"
+        ? f.price
+          ? [{ key: "price" as const, label: priceBands.find((b) => b.id === f.price)!.label }]
+          : []
+        : f[k].map((v) => ({
+            key: k,
+            value: v,
+            label: k === "availability" ? v.charAt(0).toUpperCase() + v.slice(1) : v,
+          })),
   );
 
   return (
@@ -334,11 +345,13 @@ export function Search() {
                   value={search.sort}
                   onChange={(e) => patchSearch({ sort: e.target.value as Sort })}
                 >
-                  {(Object.keys(sortLabels) as Sort[]).map((s) => (
-                    <option key={s} value={s}>
-                      {sortLabels[s]}
-                    </option>
-                  ))}
+                  {(Object.keys(sortLabels) as Sort[])
+                    .filter((s) => s !== "distance" || location.place)
+                    .map((s) => (
+                      <option key={s} value={s}>
+                        {sortLabels[s]}
+                      </option>
+                    ))}
                 </select>
               </label>
             </div>

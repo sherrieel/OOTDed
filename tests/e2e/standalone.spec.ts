@@ -8,9 +8,10 @@ const ROUTES: [string, string][] = [
   ["#/search", "Search · OOTDed"],
   ["#/sell", "Sell your look · OOTDed"],
   ["#/saved", "Saved · OOTDed"],
-  ["#/bag", "Shopping bag · OOTDed"],
+  ["#/messages", "Messages · OOTDed"],
+  ["#/seller/amara.edit", "Seller · OOTDed"],
   ["#/profile", "Profile · OOTDed"],
-  ["#/orders", "Purchase history · OOTDed"],
+  ["#/profile/settings", "Profile · OOTDed"],
 ];
 
 test.describe("runs standalone, without Figma Make", () => {

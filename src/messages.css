@@ -1,0 +1,503 @@
+/* Local marketplace: location, listing facts, messages, seller pages. Same palette and type as
+   the rest of the app (see index.css / detail.css). */
+
+/* ---------- shared bits ---------- */
+img.avatar {
+  object-fit: cover;
+}
+a.seller-row {
+  color: inherit;
+}
+.btn svg {
+  margin-right: 8px;
+}
+.item-place,
+.outfit-place {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outfit-meta .outfit-place {
+  margin-top: 1px;
+}
+.price-note {
+  margin-top: -6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.how-it-works {
+  width: 100%;
+}
+
+/* ---------- location ---------- */
+.location-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--wine);
+  font-size: 12px;
+}
+.location-bar svg,
+.location-current svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.location-bar span,
+.location-current span {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+.location-bar strong,
+.location-current strong {
+  color: var(--ink);
+  font-family: "DM Sans:Medium", Arial, sans-serif;
+  font-weight: 500;
+}
+.location-bar .text-btn,
+.location-current .text-btn {
+  flex: none;
+  min-height: 36px;
+}
+.location-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--wine);
+  font-size: 13px;
+}
+.location-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.location-sheet h2 {
+  margin-bottom: 0;
+}
+.location-search {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.location-search .field {
+  flex: 1;
+}
+.location-search input {
+  font-size: 16px;
+}
+.location-search .btn {
+  width: auto;
+  min-height: 44px;
+}
+.location-suggestions {
+  margin-top: -6px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  list-style: none;
+}
+.location-suggestions li + li {
+  border-top: 1px solid var(--line);
+}
+.location-suggestions button {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+.location-suggestions button:hover {
+  background: rgb(112 44 58 / 5%);
+}
+.text-btn.locate-me {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+.locate-me svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Sell / Edit listing ---------- */
+.pickup-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.pickup-title {
+  font-family: "Bodoni Moda:Regular", Georgia, serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+.pickup-options,
+.handover-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* A legend inside a flex fieldset doesn't take part in the layout; make it a normal block. */
+.pickup-options > legend,
+.handover-options > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 2px;
+}
+.status-field {
+  margin-bottom: 20px;
+}
+.status-picker {
+  display: flex;
+  gap: 8px;
+}
+.status-picker .chip-btn {
+  min-height: 40px;
+}
+.edit-listing .location-current {
+  margin-bottom: 4px;
+}
+
+/* ---------- profile ---------- */
+.profile-links {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+.profile-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.profile-links strong {
+  flex: 1;
+  font-family: "DM Sans:Medium", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+.seller-page .profile-head .item-meta svg {
+  width: 14px;
+  height: 14px;
+  color: var(--wine);
+}
+.seller-page .actions {
+  margin-bottom: 8px;
+}
+
+/* ---------- inbox ---------- */
+.messages-intro {
+  margin: -10px 0 14px;
+}
+.inbox {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+  list-style: none;
+}
+.inbox-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.inbox-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.inbox-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.inbox-top strong {
+  overflow: hidden;
+  flex: 1;
+  font-family: "DM Sans:Medium", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-top time {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+.inbox-body .item-meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-last {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inbox-last span {
+  overflow: hidden;
+  flex: 1;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-row.is-unread .inbox-top strong,
+.inbox-row.is-unread .inbox-last span {
+  color: var(--ink);
+  font-family: "DM Sans:SemiBold", Arial, sans-serif;
+  font-weight: 600;
+}
+.unread-dot {
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  flex: none;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--wine);
+  color: var(--ivory);
+  font-family: "DM Sans:SemiBold", Arial, sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+}
+.chat-thumb {
+  display: block;
+  width: 44px;
+  flex: none;
+  aspect-ratio: 4 / 5;
+  border-radius: 2px;
+  background-color: #eee9e2;
+}
+.chat-thumb.is-large {
+  width: 64px;
+}
+
+/* ---------- chat ---------- */
+.chat-menu-btn {
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+}
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chat-person > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.chat-person strong {
+  font-family: "DM Sans:Medium", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+.chat-person .avatar {
+  font-size: 16px;
+}
+.chat-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  transition: border-color 160ms;
+}
+.chat-item:hover {
+  border-color: var(--wine);
+}
+.chat-item-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+.chat-item-body strong {
+  overflow: hidden;
+  font-family: "DM Sans:Medium", Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.safety-notice {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 2px;
+  background: rgb(112 44 58 / 5%);
+  color: var(--wine);
+}
+.safety-notice svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.safety-notice p {
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+.thread li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.thread li.is-mine {
+  align-items: flex-end;
+}
+.thread li.is-theirs {
+  align-items: flex-start;
+}
+.thread-day {
+  align-self: center;
+  margin: 8px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.bubble {
+  max-width: 80%;
+  padding: 9px 13px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.is-mine .bubble {
+  border-bottom-right-radius: 4px;
+  background: var(--wine);
+  color: var(--ivory);
+}
+.is-theirs .bubble {
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
+  background: #fff;
+}
+.bubble.is-sending {
+  opacity: 0.6;
+}
+.thread time {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.thread-empty {
+  text-align: center;
+}
+
+/* The composer stays just above the bottom nav (and the Netlify badge strip). */
+.composer-wrap {
+  position: sticky;
+  bottom: calc(76px + var(--bottom-inset));
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto -16px 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: rgb(250 248 244 / 96%);
+  backdrop-filter: blur(8px);
+}
+.quick-messages {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.quick-messages .chip-btn {
+  flex: none;
+  min-height: 36px;
+  border-radius: 18px;
+  color: var(--wine);
+  white-space: nowrap;
+}
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.composer textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1.3;
+  resize: none;
+}
+.composer textarea:focus {
+  border-color: var(--wine);
+  outline: none;
+}
+.composer .btn {
+  width: auto;
+  min-height: 44px;
+  border-radius: 22px;
+}
+.composer-blocked {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.chat-sheet .sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.report-reason {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.report-reason input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--wine);
+}

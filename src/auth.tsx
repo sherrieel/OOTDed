@@ -22,7 +22,15 @@ export type AuthMode = "supabase" | "local";
 export type AuthStatus = "loading" | "signedIn" | "signedOut";
 
 /** Why a guest is being asked to log in. */
-export type Gate = "sell" | "saved" | "profile" | "save" | "like" | "comment" | "request";
+export type Gate =
+  | "sell"
+  | "saved"
+  | "profile"
+  | "save"
+  | "like"
+  | "comment"
+  | "message"
+  | "messages";
 
 /** Result of a sign-up: an error, a request to confirm the email address, or signed in. */
 export type SignUpResult =

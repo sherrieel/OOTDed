@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { effectiveStatus, itemById, outfits } from "../data";
+import { itemById, outfits } from "../data";
+import { distanceTo } from "../location";
 import { useStore } from "../store";
 import { BoardSheet } from "../components/BoardSheet";
 import { BoardCanvas } from "../components/BoardCanvas";
@@ -13,7 +14,7 @@ import "../profile.css";
 type Tab = "looks" | "items" | "boards";
 
 export function Saved({ tab: initialTab }: { tab?: string }) {
-  const { savedOutfits, savedItems, boards, purchased, applySearch } = useStore();
+  const { savedOutfits, savedItems, boards, applySearch, location } = useStore();
   const [tab, setTabState] = useState<Tab>(
     initialTab === "boards" || initialTab === "items" ? initialTab : "looks",
   );
@@ -76,7 +77,7 @@ export function Saved({ tab: initialTab }: { tab?: string }) {
           looks.length ? (
             <div className="saved-grid">
               {looks.map((o) => {
-                const soldOut = o.items.every((i) => effectiveStatus(i, purchased) === "sold");
+                const soldOut = o.items.every((i) => i.status === "sold");
                 return (
                   <div key={o.id} className="saved-card">
                     <OutfitCard outfit={o} note={soldOut ? "Sold out" : undefined} />
@@ -97,11 +98,18 @@ export function Saved({ tab: initialTab }: { tab?: string }) {
         ) : items.length ? (
           <div className="product-grid saved-items">
             {items.map(({ outfit, item }) => {
-              const status = effectiveStatus(item, purchased);
+              const status = item.status;
               return (
                 <ItemCard
                   key={item.id}
-                  hit={{ outfit, item, status, score: 0, days: 0 }}
+                  hit={{
+                    outfit,
+                    item,
+                    status,
+                    score: 0,
+                    days: 0,
+                    miles: distanceTo(location.place, outfit.area),
+                  }}
                   extra={
                     <div className="saved-extra">
                       {status === "sold" && (
@@ -120,8 +128,10 @@ export function Saved({ tab: initialTab }: { tab?: string }) {
                           </a>
                         </p>
                       )}
-                      {status === "reserved" && (
-                        <p className="sold-note">Reserved for another buyer. It may come back.</p>
+                      {status === "pending" && (
+                        <p className="sold-note">
+                          Pending with another buyer. Message the seller in case it comes back.
+                        </p>
                       )}
                       {boardButton("item", item.id)}
                     </div>

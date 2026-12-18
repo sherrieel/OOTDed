@@ -1,19 +1,23 @@
-import { effectiveStatus, occasions, outfits, photoUrl, type Outfit } from "../data";
+import { useState } from "react";
+import { occasions, outfits, photoUrl, type Outfit } from "../data";
+import { distanceTo, placeLine, radiusLabel, withinRadius } from "../location";
 import { useStore } from "../store";
-import { Header, LikeButton, SaveButton } from "../components/ui";
+import { Header, Icon, LikeButton, SaveButton } from "../components/ui";
+import { LocationSheet } from "../components/LocationSheet";
 
 const ASSET = `${import.meta.env.BASE_URL}assets`;
 
 export function OutfitCard({ outfit, note }: { outfit: Outfit; note?: string }) {
-  const { savedOutfits, toggleOutfit, purchased } = useStore();
+  const { savedOutfits, toggleOutfit, location } = useStore();
   const total = outfit.items.length;
-  const left = outfit.items.filter((i) => effectiveStatus(i, purchased) === "available").length;
-  const allSold = outfit.items.every((i) => effectiveStatus(i, purchased) === "sold");
+  const left = outfit.items.filter((i) => i.status === "available").length;
+  const allSold = outfit.items.every((i) => i.status === "sold");
+  const where = placeLine(location.place, outfit.area) ?? outfit.location;
   const countLabel =
     left === 0
       ? allSold
         ? "Sold out"
-        : "On hold"
+        : "Pending"
       : left === total
         ? `${total} items`
         : `${left} of ${total} left`;
@@ -48,6 +52,7 @@ export function OutfitCard({ outfit, note }: { outfit: Outfit; note?: string }) 
             {outfit.occasion}
             {(note ?? (outfit.mine ? "Just listed" : "")) ? ` · ${note ?? "Just listed"}` : ""}
           </span>
+          {where && <span className="outfit-place">{where}</span>}
         </a>
         <LikeButton outfitId={outfit.id} />
       </div>
@@ -75,9 +80,19 @@ function Masonry({ count, className, list }: { count: number; className: string;
 }
 
 export function Discover() {
-  const { occasion, setOccasion, applySearch, purchased, signedIn, forYou, refreshForYou } =
-    useStore();
+  const {
+    occasion,
+    setOccasion,
+    applySearch,
+    signedIn,
+    forYou,
+    refreshForYou,
+    location,
+    setLocation,
+  } = useStore();
+  const [picking, setPicking] = useState(false);
   const isForYou = occasion === "For You";
+  const isNearby = occasion === "Nearby";
   // For You keeps the order it was ranked in for this visit: saving, liking or adding to a
   // moodboard never reshuffles the feed under the person. Looks published meanwhile go first.
   const ranked = forYou
@@ -87,13 +102,28 @@ export function Discover() {
       ]
     : outfits;
   const personalized = isForYou && signedIn && !!forYou?.personalized;
-  const visible = isForYou ? ranked : outfits.filter((o) => o.occasion === occasion);
+  // Nearby: looks with something still for sale inside the radius, closest first.
+  const nearby = location.place
+    ? outfits
+        .filter((o) => !o.mine && o.items.some((i) => i.status !== "sold"))
+        .filter((o) => withinRadius(location, o.area))
+        .sort(
+          (a, b) =>
+            (distanceTo(location.place, a.area) ?? Infinity) -
+            (distanceTo(location.place, b.area) ?? Infinity),
+        )
+    : [];
+  const visible = isForYou
+    ? ranked
+    : isNearby
+      ? nearby
+      : outfits.filter((o) => o.occasion === occasion);
   // Show For You once it is ranked (a moment after start-up), so it never jumps after appearing.
   const waiting = isForYou && !forYou;
   const occasionOutfits = outfits.filter((o) => o.occasion === occasion);
-  const availableCount = occasionOutfits
+  const availableCount = (isNearby ? nearby : occasionOutfits)
     .flatMap((o) => o.items)
-    .filter((i) => effectiveStatus(i, purchased) === "available").length;
+    .filter((i) => i.status === "available").length;
   return (
     <>
       <Header />
@@ -115,6 +145,21 @@ export function Discover() {
           ))}
         </div>
       </nav>
+      <div className="location-bar">
+        <Icon.Pin />
+        <span>
+          {location.place ? (
+            <>
+              <strong>{location.place.label}</strong> · {radiusLabel(location.radius)}
+            </>
+          ) : (
+            "Set your location to see pieces near you"
+          )}
+        </span>
+        <button type="button" className="text-btn" onClick={() => setPicking(true)}>
+          {location.place ? "Change" : "Set location"}
+        </button>
+      </div>
       <main className="discover-content">
         <section className="editorial">
           <h1>Great outfits deserve a second story.</h1>
@@ -132,7 +177,39 @@ export function Discover() {
             )}
           </p>
         )}
-        {occasion !== "For You" && (
+        {isNearby && location.place && (
+          <div className="occasion-banner">
+            <span>
+              {nearby.length} looks · {availableCount} pieces available
+            </span>
+            <a
+              href="#/search"
+              onClick={() =>
+                applySearch({
+                  sort: "distance",
+                  mode: "items",
+                  showAll: true,
+                  filters: { distance: location.radius },
+                })
+              }
+            >
+              Shop nearby pieces →
+            </a>
+          </div>
+        )}
+        {isNearby && !location.place ? (
+          <div className="no-results">
+            <h2>What’s near you?</h2>
+            <p>
+              Enter your city or ZIP code to see pieces you could pick up locally. We only use your
+              city, never your exact address.
+            </p>
+            <button className="btn btn-primary" type="button" onClick={() => setPicking(true)}>
+              Set your location
+            </button>
+          </div>
+        ) : null}
+        {!isForYou && !isNearby && (
           <div className="occasion-banner">
             <span>
               {occasionOutfits.length} looks · {availableCount} pieces available
@@ -142,7 +219,7 @@ export function Discover() {
             </a>
           </div>
         )}
-        {waiting ? (
+        {isNearby && !location.place ? null : waiting ? (
           <p className="for-you-note" role="status">
             Finding looks for you…
           </p>
@@ -152,14 +229,39 @@ export function Discover() {
           </>
         ) : (
           <div className="no-results">
-            <h2>No {occasion} looks yet.</h2>
-            <p>Try another occasion, or list your own outfit for this one.</p>
-            <a className="btn btn-primary" href="#/sell">
-              Sell a look
-            </a>
+            {isNearby ? (
+              <>
+                <h2>Nothing nearby yet.</h2>
+                <p>
+                  No listings {location.radius === null ? "" : `within ${location.radius} mi of `}
+                  {location.place?.label}. Try a wider distance.
+                </p>
+                <button className="btn btn-primary" type="button" onClick={() => setPicking(true)}>
+                  Change distance
+                </button>
+              </>
+            ) : (
+              <>
+                <h2>No {occasion} looks yet.</h2>
+                <p>Try another occasion, or list your own outfit for this one.</p>
+                <a className="btn btn-primary" href="#/sell">
+                  Sell a look
+                </a>
+              </>
+            )}
           </div>
         )}
       </main>
+      {picking && (
+        <LocationSheet
+          initial={location}
+          onSave={(pref) => {
+            setLocation(pref);
+            if (pref.place) setOccasion("Nearby");
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </>
   );
 }

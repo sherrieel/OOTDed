@@ -1,0 +1,56 @@
+/* Shared notices, helpers and form errors (formerly part of the checkout styles). */
+.notice {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--ochre);
+  border-radius: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.notice p {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.notice.error {
+  border-left-color: var(--wine);
+  background: rgb(112 44 58 / 6%);
+}
+.notice.error strong {
+  color: var(--wine);
+}
+.trust {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px 0 16px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.trust svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--wine);
+}
+.text-btn.center,
+.center {
+  display: block;
+  margin: 14px auto 0;
+  text-align: center;
+}
+.center-text {
+  text-align: center;
+}
+
+.field-error {
+  color: var(--wine);
+  font-size: 11px;
+}
+.field input[aria-invalid="true"] {
+  border-color: var(--wine);
+}
+.stats a {
+  display: contents;
+}

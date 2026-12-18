@@ -13,6 +13,7 @@ import {
   styles,
   type ArrayKey,
 } from "../search";
+import { RADII } from "../location";
 import { Icon } from "./ui";
 import { useDialog } from "./useDialog";
 
@@ -47,7 +48,7 @@ export function FilterSheet({
   noun: string;
   onClose: () => void;
 }) {
-  const { search, toggleFilter, setPrice, resetFilters } = useStore();
+  const { search, toggleFilter, setPrice, setDistance, resetFilters, location } = useStore();
   const f = search.filters;
   const ref = useDialog(onClose);
   const sections = buildSections();
@@ -78,6 +79,31 @@ export function FilterSheet({
           </button>
         </div>
         <div className="filter-body">
+          <fieldset className="filter-group">
+            <legend>Distance</legend>
+            <p className="item-meta">
+              {location.place
+                ? `From ${location.place.label}`
+                : "Set your location on Discover to filter by distance."}
+            </p>
+            <div className="filter-options">
+              {[null, ...RADII].map((r) => {
+                const on = f.distance === r;
+                return (
+                  <button
+                    key={r ?? "any"}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={!location.place && r !== null}
+                    className={`chip-btn ${on ? "is-on" : ""}`}
+                    onClick={() => setDistance(r)}
+                  >
+                    {r === null ? "Any distance" : `Within ${r} mi`}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
           {sections.map((sec) => (
             <fieldset className="filter-group" key={sec.key}>
               <legend>{sec.title}</legend>

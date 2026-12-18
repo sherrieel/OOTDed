@@ -1,4 +1,4 @@
-import { effectiveStatus, outfits as catalog, type Outfit } from "./data";
+import { outfits as catalog, type Outfit } from "./data";
 import { itemMeta, styleMap } from "./search";
 
 /**
@@ -12,7 +12,6 @@ export interface Signals {
   savedOutfits: Set<string>;
   savedItems: Set<string>;
   stylePrefs: string[];
-  purchased: Set<string>;
 }
 
 const stylesOf = (o: Outfit) => (o.styles?.length ? o.styles : (styleMap[o.id] ?? []));
@@ -58,7 +57,7 @@ export function recommend(list: Outfit[], s: Signals): Outfit[] {
       n += taste.brand.get(i.brand) ?? 0;
     }
     if (s.liked.has(o.id) || s.savedOutfits.has(o.id)) n -= 2;
-    if (o.items.every((i) => effectiveStatus(i, s.purchased) === "sold")) n -= 1000;
+    if (o.items.every((i) => i.status === "sold")) n -= 1000;
     return n;
   };
 

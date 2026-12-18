@@ -1,6 +1,7 @@
-import { effectiveStatus, outfits, type Item, type Outfit, type Status } from "./data";
+import { outfits, type Item, type Outfit, type Status } from "./data";
+import { distanceTo, type LocationPref } from "./location";
 
-export type Sort = "relevance" | "newest" | "price-asc" | "price-desc";
+export type Sort = "relevance" | "distance" | "newest" | "price-asc" | "price-desc";
 export type Mode = "looks" | "items";
 
 export interface Filters {
@@ -13,8 +14,10 @@ export interface Filters {
   condition: string[];
   availability: string[];
   price: string | null;
+  /** Miles from the browsing location (null = any distance). */
+  distance: number | null;
 }
-export type ArrayKey = Exclude<keyof Filters, "price">;
+export type ArrayKey = Exclude<keyof Filters, "price" | "distance">;
 
 export interface SearchState {
   query: string;
@@ -35,6 +38,7 @@ export const newFilters = (): Filters => ({
   condition: [],
   availability: [],
   price: null,
+  distance: null,
 });
 export const newSearch = (): SearchState => ({
   query: "",
@@ -45,7 +49,13 @@ export const newSearch = (): SearchState => ({
 });
 export const filterCount = (f: Filters) =>
   (Object.keys(f) as (keyof Filters)[]).reduce(
-    (n, k) => n + (k === "price" ? (f.price ? 1 : 0) : f[k].length),
+    (n, k) =>
+      n +
+      (k === "price" || k === "distance"
+        ? f[k] !== null && f[k] !== undefined
+          ? 1
+          : 0
+        : f[k].length),
     0,
   );
 
@@ -82,7 +92,7 @@ export const sizes = [
 ];
 export const availabilityOptions: { value: Status; label: string }[] = [
   { value: "available", label: "Available" },
-  { value: "reserved", label: "Reserved" },
+  { value: "pending", label: "Pending" },
   { value: "sold", label: "Sold" },
 ];
 export const colorSwatch: Record<string, string> = {
@@ -106,6 +116,7 @@ export const priceBands = [
 ];
 export const sortLabels: Record<Sort, string> = {
   relevance: "Relevance",
+  distance: "Nearest first",
   newest: "Newest listings",
   "price-asc": "Price: low to high",
   "price-desc": "Price: high to low",
@@ -200,7 +211,7 @@ const norm = (s: string) =>
     .filter(Boolean)
     .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
 
-const rank: Record<Status, number> = { available: 0, reserved: -0.5, sold: -1 };
+const rank: Record<Status, number> = { available: 0, pending: -0.5, sold: -1 };
 
 export interface ItemHit {
   outfit: Outfit;
@@ -208,6 +219,8 @@ export interface ItemHit {
   status: Status;
   score: number;
   days: number;
+  /** Miles from the browsing location, when both are known. */
+  miles: number | null;
 }
 export interface LookHit {
   outfit: Outfit;
@@ -216,9 +229,10 @@ export interface LookHit {
   days: number;
   minPrice: number;
   maxPrice: number;
+  miles: number | null;
 }
 
-export function runSearch(s: SearchState, purchased: Set<string>) {
+export function runSearch(s: SearchState, location: LocationPref) {
   const q = norm(s.query);
   const f = s.filters;
   const band = priceBands.find((b) => b.id === f.price);
@@ -226,11 +240,14 @@ export function runSearch(s: SearchState, purchased: Set<string>) {
 
   for (const o of outfits) {
     if (f.occasion.length && !f.occasion.includes(o.occasion)) continue;
+    const miles = distanceTo(location.place, o.area);
+    // The distance filter needs a browsing location; looks without an area never match it.
+    if (f.distance !== null && location.place && (miles === null || miles > f.distance)) continue;
     if (f.style.length && !f.style.some((x) => (o.styles ?? styleMap[o.id] ?? []).includes(x)))
       continue;
     for (const item of o.items) {
       const m = itemMeta(item);
-      const status = effectiveStatus(item, purchased);
+      const status = item.status;
       if (f.category.length && !f.category.includes(m.category)) continue;
       if (f.size.length && !f.size.includes(sizeBucket(item))) continue;
       if (f.brand.length && !f.brand.includes(item.brand)) continue;
@@ -265,11 +282,16 @@ export function runSearch(s: SearchState, purchased: Set<string>) {
         }
         if (!ok) continue;
       }
-      items.push({ outfit: o, item, status, score: score + rank[status], days: m.days });
+      items.push({ outfit: o, item, status, score: score + rank[status], days: m.days, miles });
     }
   }
 
-  const cmp = (a: { score: number; days: number; p: number; P: number }, b: typeof a) => {
+  const far = (m: number | null) => m ?? Infinity;
+  const cmp = (
+    a: { score: number; days: number; p: number; P: number; miles: number | null },
+    b: typeof a,
+  ) => {
+    if (s.sort === "distance") return far(a.miles) - far(b.miles) || b.score - a.score;
     if (s.sort === "newest") return a.days - b.days;
     if (s.sort === "price-asc") return a.p - b.p;
     if (s.sort === "price-desc") return b.P - a.P;
@@ -292,6 +314,7 @@ export function runSearch(s: SearchState, purchased: Set<string>) {
         days: Math.min(...hits.map((h) => h.days)),
         minPrice: Math.min(...prices),
         maxPrice: Math.max(...prices),
+        miles: hits[0].miles,
       },
     ];
   });

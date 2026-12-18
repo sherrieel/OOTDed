@@ -1,16 +1,22 @@
 import { useState, type FormEvent } from "react";
-import { itemById, photoUrl } from "../data";
+import { itemById, photoUrl, statusLabel, type Status } from "../data";
+import { findPlace, type Place } from "../location";
 import { CONDITIONS, fileToProductPhoto, parsePrice } from "../sell";
-import { Header } from "../components/ui";
+import { Header, Icon } from "../components/ui";
+import { LocationSheet } from "../components/LocationSheet";
 import { useStore } from "../store";
 import { NotFound } from "./OutfitDetail";
 import "../sell.css";
 
-/** A seller edits one of their pieces (details, price, photos) or removes it. */
+/**
+ * A seller edits one of their pieces (details, asking price, photos), its look's location and
+ * pickup/shipping options, changes its status, or removes it.
+ */
 export function EditListing({ id }: { id: string }) {
   const found = itemById(id);
-  const { saveListing, removeListing } = useStore();
+  const { saveListing, removeListing, setItemStatus } = useStore();
   const item = found?.item;
+  const outfit = found?.outfit;
   const [form, setForm] = useState(() => ({
     name: item?.name ?? "",
     brand: item?.brand ?? "",
@@ -22,7 +28,12 @@ export function EditListing({ id }: { id: string }) {
     measure: item?.measure === "Not provided" ? "" : (item?.measure ?? ""),
     flaws: item?.flaws ?? "",
     photos: item?.photos ?? [],
+    negotiable: !!item?.negotiable,
+    area: (outfit?.area ?? findPlace(outfit?.location ?? "")) as Place | null,
+    pickup: outfit?.pickup ?? true,
+    shipping: outfit?.shipping ?? true,
   }));
+  const [picking, setPicking] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -54,6 +65,8 @@ export function EditListing({ id }: { id: string }) {
     if (!form.size.trim()) found.size = "Enter a size.";
     if (!form.condition) found.condition = "Choose a condition.";
     if (parsePrice(form.price) <= 0) found.price = "Enter a price above $0.";
+    if (!form.area) found.area = "Choose the city where the piece is.";
+    if (!form.pickup && !form.shipping) found.delivery = "Choose local pickup, shipping or both.";
     setErrors(found);
     if (Object.keys(found).length) {
       setResult({ ok: false, text: "Check the highlighted fields." });
@@ -71,6 +84,10 @@ export function EditListing({ id }: { id: string }) {
       measure: form.measure || "Not provided",
       flaws: form.flaws || "No flaws noted.",
       photos: form.photos,
+      negotiable: form.negotiable,
+      area: form.area!,
+      pickup: form.pickup,
+      shipping: form.shipping,
     });
     setBusy(false);
     setResult(error ? { ok: false, text: error } : { ok: true, text: "Your listing is updated." });
@@ -93,6 +110,27 @@ export function EditListing({ id }: { id: string }) {
       <Header title="Edit listing" />
       <main className="detail narrow edit-listing">
         <h1 className="page-title">{item.name}</h1>
+        <fieldset className="field status-field">
+          <legend className="field-label">Status</legend>
+          <div className="status-picker" role="radiogroup" aria-label="Listing status">
+            {(["available", "pending", "sold"] as Status[]).map((st) => (
+              <button
+                key={st}
+                type="button"
+                role="radio"
+                aria-checked={item.status === st}
+                className={`chip-btn ${item.status === st ? "is-on" : ""}`}
+                onClick={() => setItemStatus(item.id, st)}
+              >
+                {statusLabel[st]}
+              </button>
+            ))}
+          </div>
+          <p className="field-hint">
+            Mark it Pending while you arrange a handover, and Sold once it’s gone. Changes save
+            right away.
+          </p>
+        </fieldset>
         <form className="form" noValidate onSubmit={save}>
           <label className="field">
             <span className="field-label">Title</span>
@@ -144,7 +182,7 @@ export function EditListing({ id }: { id: string }) {
           </label>
           <div className="two">
             <label className="field">
-              <span className="field-label">Selling price</span>
+              <span className="field-label">Asking price</span>
               <span className="money-input">
                 <i>$</i>
                 <input
@@ -168,6 +206,50 @@ export function EditListing({ id }: { id: string }) {
               </span>
             </label>
           </div>
+          <button
+            type="button"
+            className="inline-check"
+            role="checkbox"
+            aria-checked={form.negotiable}
+            onClick={() => set({ negotiable: !form.negotiable })}
+          >
+            <span className="check">{form.negotiable && <Icon.Check />}</span>
+            Price is negotiable (open to offers)
+          </button>
+          <fieldset className="handover-options">
+            <legend className="field-label">Location and handover (whole look)</legend>
+            <div className="location-current">
+              <Icon.Pin />
+              <span>
+                {form.area ? <strong>{form.area.label}</strong> : "Choose a city or ZIP code"}
+              </span>
+              <button type="button" className="text-btn" onClick={() => setPicking(true)}>
+                Change
+              </button>
+            </div>
+            {err("area")}
+            <button
+              type="button"
+              className="inline-check"
+              role="checkbox"
+              aria-checked={form.pickup}
+              onClick={() => set({ pickup: !form.pickup })}
+            >
+              <span className="check">{form.pickup && <Icon.Check />}</span>
+              Local pickup
+            </button>
+            <button
+              type="button"
+              className="inline-check"
+              role="checkbox"
+              aria-checked={form.shipping}
+              onClick={() => set({ shipping: !form.shipping })}
+            >
+              <span className="check">{form.shipping && <Icon.Check />}</span>
+              Shipping, arranged with the buyer
+            </button>
+            {err("delivery")}
+          </fieldset>
           <label className="field">
             <span className="field-label">Description</span>
             <textarea
@@ -273,6 +355,16 @@ export function EditListing({ id }: { id: string }) {
           </button>
         </form>
       </main>
+      {picking && (
+        <LocationSheet
+          title="Listing location"
+          intro="Choose the city buyers will see. Your exact address is never shown."
+          withRadius={false}
+          initial={{ place: form.area, radius: null }}
+          onSave={(pref) => set({ area: pref.place })}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </>
   );
 }

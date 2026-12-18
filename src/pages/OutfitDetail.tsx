@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { effectiveStatus, money, outfitById, photoUrl, statusLabel } from "../data";
+import { deliveryLabel, money, outfitById, photoUrl, statusLabel } from "../data";
+import { placeLine } from "../location";
 import { useStore } from "../store";
 import { BoardSheet } from "../components/BoardSheet";
 import { Header, Icon, ItemRow, LikeButton, SaveButton } from "../components/ui";
@@ -7,7 +8,7 @@ import { Comments } from "../components/Comments";
 
 export function OutfitDetail({ id }: { id: string }) {
   const outfit = outfitById(id);
-  const { savedOutfits, toggleOutfit, purchased, applySearch, commentCounts } = useStore();
+  const { savedOutfits, toggleOutfit, applySearch, commentCounts, location } = useStore();
   const [active, setActive] = useState<string | null>(null);
   const [boards, setBoards] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function OutfitDetail({ id }: { id: string }) {
   }
 
   const saved = savedOutfits.has(outfit.id);
-  const left = outfit.items.filter((i) => effectiveStatus(i, purchased) === "available").length;
+  const left = outfit.items.filter((i) => i.status === "available").length;
 
   function openTag(itemId: string) {
     const canHover = window.matchMedia("(hover: hover)").matches;
@@ -56,7 +57,7 @@ export function OutfitDetail({ id }: { id: string }) {
             />
             {outfit.items.map((item, n) => {
               if (item.untagged) return null;
-              const status = effectiveStatus(item, purchased);
+              const status = item.status;
               return (
                 <button
                   key={item.id}
@@ -81,24 +82,31 @@ export function OutfitDetail({ id }: { id: string }) {
         </section>
 
         <section className="look-info">
-          <div className="seller-row">
-            <span className="avatar" aria-hidden>
-              {outfit.seller[1].toUpperCase()}
-            </span>
+          <a className="seller-row" href={`#/seller/${outfit.seller.slice(1)}`}>
+            {outfit.sellerAvatar ? (
+              <img className="avatar" src={outfit.sellerAvatar} alt="" />
+            ) : (
+              <span className="avatar" aria-hidden>
+                {outfit.seller[1].toUpperCase()}
+              </span>
+            )}
             <div>
               <strong>{outfit.seller}</strong>
               <span className="item-meta">
                 {outfit.rating > 0 ? (
                   <>
-                    <Icon.Star /> {outfit.rating.toFixed(1)} · {outfit.sales} sales ·{" "}
-                    {outfit.location}
+                    <Icon.Star /> {outfit.rating.toFixed(1)} · {outfit.sales} sales
                   </>
                 ) : (
                   "New seller · just listed"
                 )}
               </span>
+              <span className="item-meta">
+                {placeLine(location.place, outfit.area) ?? outfit.location} ·{" "}
+                {deliveryLabel(outfit)}
+              </span>
             </div>
-          </div>
+          </a>
 
           <div className="social-bar">
             <LikeButton outfitId={outfit.id} className="is-large" />
@@ -156,10 +164,10 @@ export function OutfitDetail({ id }: { id: string }) {
               <h2>Shop This Look</h2>
               <span className="item-meta">
                 {left === 0
-                  ? outfit.items.every((i) => effectiveStatus(i, purchased) === "sold")
+                  ? outfit.items.every((i) => i.status === "sold")
                     ? "All pieces sold"
                     : "No pieces available right now"
-                  : `${left} of ${outfit.items.length} available · buy each piece separately`}
+                  : `${left} of ${outfit.items.length} available · each piece sold separately`}
               </span>
             </div>
             <div className="item-list">

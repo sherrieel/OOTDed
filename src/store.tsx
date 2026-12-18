@@ -9,16 +9,14 @@ import {
   type Outfit,
 } from "./data";
 import { newDraft, type Draft } from "./sell";
-import { emptyAddress, type Address, type Order } from "./commerce";
-import { SAMPLE_BUYERS, makeSale, seedSales, type Sale } from "./sales";
-import { effectiveStatus, type Status } from "./data";
+import { toStatus, type Status } from "./data";
 import * as remote from "./api/saves";
 import * as social from "./api/social";
 import { photoPath, removePhotos, uploadPhoto } from "./api/photos";
 import { DEFAULT_BACKGROUND, legacyLayout, newElement, type BoardElement } from "./board";
 import { hasSignals, recommend } from "./recommend";
-import * as reqs from "./api/requests";
 import { deleteListing, updateListing, type ListingEdits } from "./api/listings";
+import { newLocationPref, type LocationPref } from "./location";
 import { newFilters, newSearch, type ArrayKey, type Filters, type SearchState } from "./search";
 import type { Account } from "./api/profile";
 import type { Gate } from "./auth";
@@ -32,18 +30,18 @@ interface Store {
   savedItems: Set<string>;
   toggleOutfit: (id: string) => void;
   toggleItem: (id: string) => void;
-  bag: string[];
-  addToBag: (id: string) => void;
-  removeFromBag: (id: string) => void;
-  purchased: Set<string>;
-  purchase: (ids: string[]) => void;
+  /** Where the person is browsing from, and how far they want to look. */
+  location: LocationPref;
+  setLocation: (pref: LocationPref) => void;
   search: SearchState;
   patchSearch: (patch: Partial<SearchState>) => void;
   /** Replace the whole search state (used by links into Search). */
   applySearch: (patch: SearchPatch) => void;
   toggleFilter: (key: ArrayKey, value: string) => void;
   setPrice: (id: string | null) => void;
-  clearFilter: (key: ArrayKey | "price", value?: string) => void;
+  /** Search radius in miles from the browsing location (null = any distance). */
+  setDistance: (miles: number | null) => void;
+  clearFilter: (key: ArrayKey | "price" | "distance", value?: string) => void;
   resetFilters: () => void;
   resetSearch: () => void;
   recents: string[];
@@ -55,13 +53,6 @@ interface Store {
   resetDraft: () => void;
   listings: Outfit[];
   publish: (o: Outfit) => void;
-  orders: Order[];
-  address: Address;
-  setAddress: (a: Address) => void;
-  paymentId: string;
-  setPaymentId: (id: string) => void;
-  /** Records the order, marks every purchased piece Sold and clears them from the bag. */
-  placeOrder: (o: Order) => void;
   boards: Board[];
   createBoard: (name: string) => string;
   deleteBoard: (id: string) => void;
@@ -82,11 +73,10 @@ interface Store {
   setPhoto: (photo: string | undefined) => void;
   /** False for guests: saving, selling and profile pages need an account. */
   signedIn: boolean;
-  sales: Sale[];
-  updateSale: (id: string, fn: (s: Sale) => Sale) => void;
-  /** Simulates a buyer purchasing one of your available pieces. Returns false if there is nothing to sell. */
-  simulateSale: () => boolean;
-  /** A seller sets one of their pieces to Available, Reserved or Sold. */
+  /**
+   * A seller sets one of their pieces to Available, Pending or Sold. OOTDed doesn't process or
+   * verify sales, so the seller keeps this up to date by hand.
+   */
   setItemStatus: (itemId: string, status: Status) => void;
   /** Likes on each look, and the looks the signed-in person liked. */
   likeCounts: Map<string, number>;
@@ -95,14 +85,6 @@ interface Store {
   /** Comments on each look (the list itself loads on the look's page). */
   commentCounts: Map<string, number>;
   adjustCommentCount: (outfitId: string, delta: number) => void;
-  /** Purchase requests the person sent or received (empty offline or for guests). */
-  requests: reqs.PurchaseRequest[];
-  /** Each resolves to an error message, or null on success. */
-  sendRequest: (itemId: string, message: string) => Promise<string | null>;
-  answerRequest: (id: string, accept: boolean) => Promise<string | null>;
-  cancelRequest: (id: string) => Promise<string | null>;
-  /** Reserved pieces whose seller accepted this person's request: they may still buy them. */
-  heldForMe: Set<string>;
   /** A seller edits or removes one of their pieces. Each resolves to an error message, or null. */
   saveListing: (itemId: string, edits: ListingEdits) => Promise<string | null>;
   removeListing: (itemId: string) => Promise<string | null>;
@@ -157,7 +139,7 @@ const Ctx = createContext<Store | null>(null);
 
 /**
  * Browser storage keys. Each account gets its own copy of everything stored in the browser, so
- * people sharing a device never see each other's saves, listings or orders. The offline demo
+ * people sharing a device never see each other's saves, listings or messages. The offline demo
  * ("local") keeps the original keys so existing prototype data still loads.
  */
 export const storageKeys = (ns: string) =>
@@ -168,19 +150,14 @@ export const storageKeys = (ns: string) =>
 interface Persisted {
   savedOutfits: string[];
   savedItems: string[];
-  bag: string[];
-  purchased: string[];
   recents: string[];
   listings: Outfit[];
-  orders: Order[];
-  address: Address;
-  paymentId: string;
+  location?: LocationPref;
   boards: LegacyBoard[];
   /** Looks liked offline (online, likes are in the database). */
   liked?: string[];
   /** Only the photo is kept here; the rest of the profile belongs to the account. */
   profile: { photo?: string };
-  sales: Sale[];
   occasion: string;
   search: SearchState;
 }
@@ -193,6 +170,8 @@ function load(key: string, sellerId: string | null | undefined): Partial<Persist
   }
   if (sellerId === undefined) {
     // Offline: this browser's published looks join the marketplace data before first render.
+    // ("Reserved" from older versions is now "Pending".)
+    for (const o of saved.listings ?? []) for (const i of o.items) i.status = toStatus(i.status);
     setMyListings(saved.listings ?? []);
   } else {
     // With Supabase, listings live in the database: mark the signed-in seller's own looks.
@@ -246,8 +225,10 @@ export function StoreProvider({
   const [savedItems, setSavedItems] = useState<Set<string>>(
     () => new Set(savesInDb ? [] : restored.savedItems),
   );
-  const [bag, setBag] = useState<string[]>(restored.bag ?? []);
-  const [purchased, setPurchased] = useState<Set<string>>(new Set(restored.purchased));
+  const [location, setLocation] = useState<LocationPref>(() => ({
+    ...newLocationPref(),
+    ...restored.location,
+  }));
   const [search, setSearch] = useState<SearchState>(() => ({
     ...newSearch(),
     ...restored.search,
@@ -258,9 +239,6 @@ export function StoreProvider({
   );
 
   const [draft, setDraftState] = useState<Draft>(() => loadDraft(keys.draft));
-  const [orders, setOrders] = useState<Order[]>(restored.orders ?? []);
-  const [address, setAddressState] = useState<Address>(restored.address ?? emptyAddress);
-  const [paymentId, setPaymentIdState] = useState<string>(restored.paymentId ?? "visa");
   const [boards, setBoards] = useState<Board[]>(() =>
     savesInDb ? [] : (restored.boards?.map(upgradeBoard) ?? defaultBoards()),
   );
@@ -269,38 +247,6 @@ export function StoreProvider({
   const [likesLoaded, setLikesLoaded] = useState(!online);
   const [forYou, setForYou] = useState<{ order: string[]; personalized: boolean } | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [requests, setRequests] = useState<reqs.PurchaseRequest[]>([]);
-  const [requestsVersion, setRequestsVersion] = useState(0);
-  useEffect(() => {
-    if (!savesInDb || !account) return;
-    let live = true;
-    reqs
-      .fetchRequests(account.profileId)
-      .then((r) => live && setRequests(r))
-      .catch((e: Error) => live && console.warn(e.message));
-    return () => {
-      live = false;
-    };
-  }, [savesInDb, account?.profileId, requestsVersion]);
-  // Accepted requests for pieces the seller still has reserved (relisted or sold ones don't count).
-  const heldForMe = new Set(
-    requests
-      .filter((r) => r.direction === "sent" && r.status === "accepted")
-      .filter((r) => itemById(r.itemId)?.item.status === "reserved")
-      .map((r) => r.itemId),
-  );
-  /** Runs a request action, then reloads the list. */
-  const requestAction = async (work: () => Promise<void>) => {
-    try {
-      await work();
-      return null;
-    } catch (e) {
-      return (e as Error).message;
-    } finally {
-      setRequestsVersion((n) => n + 1);
-    }
-  };
-
   /**
    * Saves/unsaves made since this account's saves started loading ("o:<outfit id>" or
    * "i:<item id>"). The load may have been read before they reached the database, so they are
@@ -420,7 +366,6 @@ export function StoreProvider({
       savedOutfits,
       savedItems,
       stylePrefs: account?.stylePrefs ?? [],
-      purchased,
     };
     const personalized = signedIn && hasSignals(signals);
     const list = personalized ? recommend(outfits, signals) : outfits;
@@ -440,8 +385,6 @@ export function StoreProvider({
         photo: online ? account.avatarUrl : photo,
       }
     : guestProfile;
-  // The labelled sample sale demos the seller flow offline; real accounts start with no sales.
-  const [sales, setSales] = useState<Sale[]>(restored.sales ?? (ns === "local" ? seedSales() : []));
   const [listings, setListings] = useState<Outfit[]>(() =>
     online ? outfits.filter((o) => o.mine) : (restored.listings ?? []),
   );
@@ -452,17 +395,12 @@ export function StoreProvider({
       // Online accounts keep these in the database instead.
       savedOutfits: savesInDb ? [] : [...savedOutfits],
       savedItems: savesInDb ? [] : [...savedItems],
-      bag,
-      purchased: [...purchased],
       recents,
       // Online, listings are in the database; only offline looks are kept in the browser.
       listings: online ? [] : listings,
-      orders,
-      address,
-      paymentId,
+      location,
       boards: savesInDb ? [] : boards,
       profile: { photo },
-      sales,
       occasion,
       search,
     };
@@ -474,16 +412,13 @@ export function StoreProvider({
   }, [
     savedOutfits,
     savedItems,
-    bag,
-    purchased,
     recents,
     listings,
-    orders,
-    address,
-    paymentId,
+    location,
     boards,
     photo,
-    sales,
+    occasion,
+    search,
     keys,
     liked,
   ]);
@@ -528,14 +463,8 @@ export function StoreProvider({
         }),
       );
     },
-    bag,
-    addToBag: (id) => setBag((b) => (b.includes(id) ? b : [...b, id])),
-    removeFromBag: (id) => setBag((b) => b.filter((x) => x !== id)),
-    purchased,
-    purchase: (ids) => {
-      setPurchased((p) => new Set([...p, ...ids]));
-      setBag((b) => b.filter((x) => !ids.includes(x)));
-    },
+    location,
+    setLocation,
     search,
     patchSearch: (patch) => setSearch((s) => ({ ...s, ...patch })),
     applySearch: (patch) =>
@@ -546,9 +475,12 @@ export function StoreProvider({
         [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v],
       })),
     setPrice: (id) => patchFilters((f) => ({ ...f, price: f.price === id ? null : id })),
+    setDistance: (miles) => patchFilters((f) => ({ ...f, distance: miles })),
     clearFilter: (key, v) =>
       patchFilters((f) =>
-        key === "price" ? { ...f, price: null } : { ...f, [key]: f[key].filter((x) => x !== v) },
+        key === "price" || key === "distance"
+          ? { ...f, [key]: null }
+          : { ...f, [key]: f[key].filter((x) => x !== v) },
       ),
     resetFilters: () => patchFilters(() => newFilters()),
     resetSearch: () => setSearch(newSearch()),
@@ -642,44 +574,6 @@ export function StoreProvider({
     profile,
     setPhoto,
     signedIn,
-    sales,
-    updateSale: (id, fn) => setSales((list) => list.map((s) => (s.id === id ? fn(s) : s))),
-    simulateSale: () => {
-      const mine = listings.flatMap((l) => l.items.map((item) => ({ outfit: l, item })));
-      const target = mine.find(({ item }) => effectiveStatus(item, purchased) === "available");
-      if (!target) return false;
-      const { outfit, item } = target;
-      const buyer = SAMPLE_BUYERS[sales.length % SAMPLE_BUYERS.length];
-      const sale = makeSale(
-        {
-          name: item.name,
-          brand: item.brand,
-          size: item.size,
-          price: item.price,
-          image: outfit.image,
-          x: item.tag[0],
-          y: item.tag[1],
-          zoom: item.zoom,
-          photo: item.photos?.[0],
-        },
-        buyer,
-        { itemId: item.id },
-      );
-      setPurchased((p) => new Set([...p, item.id]));
-      setSales((list) => [sale, ...list]);
-      return true;
-    },
-    orders,
-    address,
-    setAddress: setAddressState,
-    paymentId,
-    setPaymentId: setPaymentIdState,
-    placeOrder: (o) => {
-      const ids = o.lines.map((l) => l.id);
-      setPurchased((p) => new Set([...p, ...ids]));
-      setBag((b) => b.filter((x) => !ids.includes(x)));
-      setOrders((list) => [o, ...list]);
-    },
     publish: (o) => {
       registerOutfit(o);
       setListings((l) => [o, ...l]);
@@ -700,34 +594,13 @@ export function StoreProvider({
           setSyncError(e.message);
         });
     },
-    requests,
-    heldForMe,
-    sendRequest: (itemId, message) => {
-      if (!signedIn) {
-        onAuthRequired("request");
-        return Promise.resolve(null);
-      }
-      if (!savesInDb) return Promise.resolve("Purchase requests need a Supabase connection.");
-      return requestAction(() => reqs.requestToBuy(itemId, message));
-    },
-    answerRequest: (id, accept) =>
-      requestAction(async () => {
-        await reqs.respondToRequest(id, accept);
-        const itemId = requests.find((r) => r.id === id)?.itemId;
-        const found = accept && itemId ? itemById(itemId) : undefined;
-        if (found) {
-          found.item.status = "reserved";
-          setListings((l) => [...l]);
-        }
-      }),
-    cancelRequest: (id) => requestAction(() => reqs.cancelRequest(id)),
     saveListing: async (itemId, edits) => {
       const found = itemById(itemId);
       if (!found?.outfit.mine) return "Only the seller can edit this listing.";
       const { outfit, item } = found;
       try {
         const photos = online
-          ? await updateListing(itemId, item.photos ?? [], edits, account!, outfit.image)
+          ? await updateListing(outfit.id, itemId, item.photos ?? [], edits, account!, outfit.image)
           : edits.photos;
         Object.assign(item, {
           name: edits.name.trim(),
@@ -739,8 +612,11 @@ export function StoreProvider({
           desc: edits.desc.trim(),
           measure: edits.measure.trim(),
           flaws: edits.flaws.trim(),
+          negotiable: edits.negotiable,
           photos: photos.length ? photos : undefined,
         });
+        // Location and pickup/shipping belong to the whole look.
+        Object.assign(outfit, { area: edits.area, pickup: edits.pickup, shipping: edits.shipping });
         setListings((l) => [...l]);
         return null;
       } catch (e) {

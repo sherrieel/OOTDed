@@ -1,4 +1,7 @@
-export type Status = "available" | "reserved" | "sold";
+import { findPlace, type Place } from "./location";
+
+/** Listing status, set by the seller by hand (OOTDed doesn't process or verify sales). */
+export type Status = "available" | "pending" | "sold";
 
 export interface Item {
   id: string;
@@ -21,6 +24,8 @@ export interface Item {
   days?: number;
   photos?: string[];
   untagged?: boolean;
+  /** The seller is open to offers on the asking price. */
+  negotiable?: boolean;
 }
 
 export interface Outfit {
@@ -38,10 +43,17 @@ export interface Outfit {
   items: Item[];
   styles?: string[];
   mine?: boolean;
-  /** True for the built-in demo sellers (nobody answers their purchase requests). */
+  /** True for the built-in demo sellers (their messages are answered automatically). */
   demoSeller?: boolean;
   /** public.profiles id of the seller, for looks loaded from the database. */
   sellerId?: string;
+  /** The seller's profile photo, when they have one. */
+  sellerAvatar?: string;
+  /** Approximate listing location (a city centre, never an exact address). */
+  area?: Place;
+  /** How buyer and seller can hand over the pieces (arranged between them). */
+  pickup?: boolean;
+  shipping?: boolean;
 }
 
 type ItemArgs = [
@@ -145,7 +157,7 @@ export const outfits: Outfit[] = [
         "Excellent",
         48,
         195,
-        "reserved",
+        "pending",
         2,
         '14" W · 12" H · 5" D',
         "Light darkening on the leather handles from sun and use.",
@@ -271,7 +283,7 @@ export const outfits: Outfit[] = [
         "Excellent",
         140,
         340,
-        "reserved",
+        "pending",
         4,
         '9" W · 6" H · 3" D',
         "Faint corner rubbing on the base.",
@@ -412,7 +424,7 @@ export const outfits: Outfit[] = [
     "chloe",
     "7478e.png",
     "@chloe.archive",
-    "Boston, MA",
+    "Detroit, MI",
     4.8,
     59,
     "Replies within a day",
@@ -460,7 +472,7 @@ export const outfits: Outfit[] = [
         "Very good",
         40,
         150,
-        "reserved",
+        "pending",
         3,
         'Heel 3.5" · Insole 9.5"',
         "Slight heel tip wear.",
@@ -538,7 +550,7 @@ export const outfits: Outfit[] = [
     "amara",
     "20e8e.png",
     "@amara.edit",
-    "Washington, DC",
+    "Ann Arbor, MI",
     4.9,
     166,
     "Replies within hours",
@@ -602,7 +614,7 @@ export const outfits: Outfit[] = [
         "Excellent",
         98,
         380,
-        "reserved",
+        "pending",
         6,
         '9" W · 7" H · 2" D',
         "Tiny mark on the back panel.",
@@ -727,7 +739,7 @@ export const outfits: Outfit[] = [
     "ella",
     "86500.png",
     "@ella.rewear",
-    "Houston, TX",
+    "Ypsilanti, MI",
     5.0,
     24,
     "Replies within a day",
@@ -759,7 +771,7 @@ export const outfits: Outfit[] = [
         "Excellent",
         72,
         295,
-        "reserved",
+        "pending",
         2,
         'Waist 27" · Rise 12" · Inseam 32"',
         NONE,
@@ -774,7 +786,7 @@ export const outfits: Outfit[] = [
     "priya",
     "c21f0.png",
     "@priya.s",
-    "Chicago, IL",
+    "Royal Oak, MI",
     4.9,
     70,
     "Replies within hours",
@@ -835,8 +847,42 @@ export const outfits: Outfit[] = [
   ),
 ];
 
+/** Pickup / shipping for each demo look, and the demo pieces whose price is negotiable. */
+const DEMO_DELIVERY: Record<string, [pickup: boolean, shipping: boolean]> = {
+  sofia: [true, true],
+  nia: [false, true],
+  emily: [true, true],
+  isabel: [true, true],
+  aisha: [false, true],
+  chloe: [true, false],
+  mei: [true, true],
+  amara: [true, true],
+  lucia: [true, false],
+  zara: [false, true],
+  ella: [true, false],
+  priya: [true, true],
+};
+const DEMO_NEGOTIABLE = new Set([
+  "sofia-1",
+  "nia-1",
+  "isabel-2",
+  "chloe-1",
+  "mei-2",
+  "amara-1",
+  "amara-3",
+  "zara-1",
+  "ella-1",
+  "priya-1",
+]);
+for (const o of outfits) {
+  o.area = findPlace(o.location) ?? undefined;
+  [o.pickup, o.shipping] = DEMO_DELIVERY[o.id] ?? [true, true];
+  for (const i of o.items) i.negotiable = DEMO_NEGOTIABLE.has(i.id);
+}
+
 export const occasions = [
   "For You",
+  "Nearby",
   "Vacation",
   "Graduation",
   "Birthday",
@@ -876,14 +922,21 @@ export function replaceCatalog(list: Outfit[]) {
   catalogSource = "supabase";
 }
 
-export const effectiveStatus = (item: Item, purchased: Set<string>): Status =>
-  purchased.has(item.id) ? "sold" : item.status;
-
 export const statusLabel: Record<Status, string> = {
   available: "Available",
-  reserved: "Reserved",
+  pending: "Pending",
   sold: "Sold",
 };
+
+/** Older browser data used "reserved" for what is now "pending". */
+export const toStatus = (s: string): Status =>
+  s === "reserved" ? "pending" : s === "sold" ? "sold" : s === "pending" ? "pending" : "available";
+
+/** "Local pickup · Shipping", as the seller offers them. */
+export function deliveryLabel(o: Pick<Outfit, "pickup" | "shipping">) {
+  const ways = [o.pickup && "Local pickup", o.shipping && "Shipping"].filter(Boolean);
+  return ways.length ? ways.join(" · ") : "Ask the seller";
+}
 
 /** Background styles that frame a close-up of an item from the outfit photo (4:5 container). */
 export function cropStyle(image: string, x: number, y: number, zoom: number) {

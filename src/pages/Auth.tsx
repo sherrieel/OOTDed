@@ -14,7 +14,7 @@ const GATE_COPY: Record<Gate, { title: string; body: string }> = {
   },
   profile: {
     title: "Log in to your profile",
-    body: "Manage your profile, listings and sales from your account.",
+    body: "Manage your profile, listings and location from your account.",
   },
   save: {
     title: "Log in to save",
@@ -24,9 +24,13 @@ const GATE_COPY: Record<Gate, { title: string; body: string }> = {
     title: "Log in to like",
     body: "Create an account or log in to like looks and see what the community loves.",
   },
-  request: {
-    title: "Log in to request this piece",
-    body: "Create an account or log in to ask the seller to hold a piece for you.",
+  message: {
+    title: "Log in to message the seller",
+    body: "Create an account or log in to ask about a piece and arrange pickup or shipping with the seller.",
+  },
+  messages: {
+    title: "Log in to see your messages",
+    body: "Your private conversations with buyers and sellers are kept in your account.",
   },
   comment: {
     title: "Log in to comment",

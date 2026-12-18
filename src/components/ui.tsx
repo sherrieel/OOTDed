@@ -1,13 +1,7 @@
 import type { ReactNode } from "react";
-import {
-  cropStyle,
-  effectiveStatus,
-  money,
-  statusLabel,
-  type Item,
-  type Outfit,
-  type Status,
-} from "../data";
+import { cropStyle, money, statusLabel, type Item, type Outfit, type Status } from "../data";
+import { placeLine } from "../location";
+import { useMessaging } from "../messaging";
 import { goBack } from "../router";
 import { useStore } from "../store";
 
@@ -95,6 +89,20 @@ export const Icon = {
     >
       <path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z" />
       <path d="M8.5 12l2.5 2.5 4.5-5" />
+    </svg>
+  ),
+  Pin: () => (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      aria-hidden
+    >
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.3" />
     </svg>
   ),
   Star: () => (
@@ -190,19 +198,16 @@ export function ItemCrop({
   );
 }
 
-export function Header({ title, onBack }: { title?: string; onBack?: () => void }) {
-  const { bag } = useStore();
-  const bagButton = (
-    <a
-      className="bag-button"
-      href="#/bag"
-      aria-label={`Open shopping bag${bag.length ? `, ${bag.length} items` : ""}`}
-    >
-      <img src={`${ASSET}/18216.svg`} alt="" />
-      {bag.length > 0 && <span className="bag-count">{bag.length}</span>}
-    </a>
-  );
-
+export function Header({
+  title,
+  onBack,
+  action,
+}: {
+  title?: string;
+  onBack?: () => void;
+  /** Optional button on the right of a sub-page header. */
+  action?: ReactNode;
+}) {
   if (title === undefined) {
     return (
       <header className="brand-header">
@@ -210,7 +215,6 @@ export function Header({ title, onBack }: { title?: string; onBack?: () => void 
           OOTDed
         </a>
         <p className="brand-line">A second life for a great outfit.</p>
-        {bagButton}
       </header>
     );
   }
@@ -220,18 +224,18 @@ export function Header({ title, onBack }: { title?: string; onBack?: () => void 
         <Icon.Back />
       </button>
       <span className="sub-title">{title}</span>
-      {bagButton}
+      {action ?? <span className="header-spacer" aria-hidden />}
     </header>
   );
 }
 
 export function BottomNav({ active }: { active: string }) {
-  const { sales } = useStore();
-  const unread = sales.filter((x) => x.unread).length;
+  const { unreadTotal: unread } = useMessaging();
   const items = [
     ["Discover", "b48b8.svg", "#/"],
     ["Search", "30eb8.svg", "#/search"],
     ["Sell", "44d73.svg", "#/sell"],
+    ["Messages", "messages.svg", "#/messages"],
     ["Saved", "d4fa6.svg", "#/saved"],
     ["Profile", "f62f1.svg", "#/profile"],
   ];
@@ -247,12 +251,12 @@ export function BottomNav({ active }: { active: string }) {
           >
             <span className="nav-icon">
               <img src={`${ASSET}/${icon}`} alt="" />
-              {label === "Profile" && unread > 0 && (
+              {label === "Messages" && unread > 0 && (
                 <i
                   className="nav-badge"
-                  aria-label={`${unread} new ${unread === 1 ? "sale" : "sales"}`}
+                  aria-label={`${unread} unread ${unread === 1 ? "message" : "messages"}`}
                 >
-                  {unread}
+                  {unread > 9 ? "9+" : unread}
                 </i>
               )}
             </span>
@@ -264,7 +268,7 @@ export function BottomNav({ active }: { active: string }) {
   );
 }
 
-/** Product row used in "Shop This Look", the bag and Saved. */
+/** Product row used in "Shop This Look" and Saved. */
 export function ItemRow({
   outfit,
   item,
@@ -274,9 +278,9 @@ export function ItemRow({
   item: Item;
   children?: ReactNode;
 }) {
-  const { purchased, bag, addToBag } = useStore();
-  const status = effectiveStatus(item, purchased);
-  const inBag = bag.includes(item.id);
+  const { location } = useStore();
+  const status = item.status;
+  const where = placeLine(location.place, outfit.area) ?? outfit.location;
   return (
     <article className={`item-row is-${status}`}>
       <a
@@ -295,20 +299,11 @@ export function ItemRow({
             <b>{money(item.price)}</b>
             {item.retail > 0 && <s>{money(item.retail)}</s>}
           </span>
+          {where && <span className="item-place">{where}</span>}
           <StatusBadge status={status} />
         </div>
       </a>
-      {children ??
-        (status === "available" && !outfit.mine && (
-          <button
-            className="quick-add"
-            type="button"
-            disabled={inBag}
-            onClick={() => addToBag(item.id)}
-          >
-            {inBag ? "In bag" : "Add to bag"}
-          </button>
-        ))}
+      {children}
     </article>
   );
 }

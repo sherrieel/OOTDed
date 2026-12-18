@@ -1,8 +1,8 @@
 import { outfits, type Item, type Outfit } from "./data";
+import type { Place } from "./location";
 import { itemMeta } from "./search";
 
 export const STEPS = ["Photos", "Pieces", "Details", "Condition", "Price", "Preview"] as const;
-export const COMMISSION = 0.1;
 export const CATEGORIES = [
   "Dresses",
   "Tops",
@@ -66,6 +66,8 @@ export interface DraftItem {
   /** Product-photo mode: the photo this item was created from. */
   photo?: string;
   price: string;
+  /** The seller is open to offers on the asking price. */
+  negotiable: boolean;
 }
 
 export interface Draft {
@@ -80,6 +82,10 @@ export interface Draft {
   items: DraftItem[];
   confirmed: boolean;
   publishedId: string | null;
+  /** Approximate area shown to buyers (a city, never an address). */
+  area: Place | null;
+  pickup: boolean;
+  shipping: boolean;
 }
 
 export const newDraft = (): Draft => ({
@@ -94,6 +100,9 @@ export const newDraft = (): Draft => ({
   items: [],
   confirmed: false,
   publishedId: null,
+  area: null,
+  pickup: true,
+  shipping: false,
 });
 
 /* ---------- Image helpers ---------- */
@@ -317,6 +326,7 @@ export function blankItem(
     flawNote: "",
     photos: [],
     price: "",
+    negotiable: false,
     ...partial,
   };
 }
@@ -340,10 +350,6 @@ export const parsePrice = (v: string) => {
   const n = parseFloat(v);
   return Number.isFinite(n) && n > 0 ? cents(n) : 0;
 };
-export function earnings(price: number) {
-  const fee = cents(price * COMMISSION);
-  return { fee, earn: cents(price - fee) };
-}
 
 /** What similar pieces sell for on OOTDed today. */
 export function similarRange(category: string) {
@@ -382,7 +388,7 @@ export function stepValid(d: Draft, step: number) {
     case 4:
       return items.every(conditionDone);
     case 5:
-      return items.every(priceDone);
+      return items.every(priceDone) && !!d.area && (d.pickup || d.shipping);
     default:
       return d.confirmed;
   }
@@ -420,13 +426,17 @@ export function buildOutfit(
     color: i.color,
     days: 0,
     untagged: photoMode,
+    negotiable: i.negotiable,
     photos: photoMode ? [i.photo!, ...i.photos] : i.photos.length ? i.photos : undefined,
   }));
   return {
     id,
     image: photoMode ? items[0].photo! : d.outfitPhoto!,
     seller: `@${seller.username}`,
-    location: seller.location || "United States",
+    location: d.area?.label || seller.location || "United States",
+    area: d.area ?? undefined,
+    pickup: d.pickup,
+    shipping: d.shipping,
     rating: 0,
     sales: 0,
     reply: "New to OOTDed",

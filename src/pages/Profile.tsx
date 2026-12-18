@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BIO_MAX, DISPLAY_NAME_MAX, validateProfile, type ProfileEdits } from "../api/profile";
 import { useAuth } from "../auth";
-import { catalogSource, effectiveStatus, itemById, statusLabel, type Status } from "../data";
-import { REQUEST_STATUS_LABEL } from "../api/requests";
+import { catalogSource, statusLabel, type Status } from "../data";
+import { radiusLabel } from "../location";
 import { styles as styleOptions } from "../search";
-import { usd } from "../commerce";
 import { Header, Icon, ItemRow } from "../components/ui";
+import { LocationSheet } from "../components/LocationSheet";
 import { fileToAvatar } from "../sell";
-import { saleEarnings } from "../sales";
 import { storageKeys, useStore } from "../store";
 import { OutfitCard } from "./Discover";
-import { OrderList } from "./Orders";
-import { SalesSection, SaleStatusBadge, SaleThumb } from "./Sales";
+import { ConversationList } from "./Messages";
+import { useMessaging } from "../messaging";
 import "../profile.css";
 
 const SECTIONS = [
   ["looks", "My Looks"],
-  ["listings", "Active Listings"],
-  ["sold", "Sold Items"],
-  ["purchases", "Purchases"],
-  ["requests", "Requests"],
-  ["sales", "Sales"],
+  ["listings", "Active"],
+  ["pending", "Pending"],
+  ["sold", "Sold"],
+  ["saved", "Saved"],
+  ["messages", "Messages"],
   ["settings", "Settings"],
 ] as const;
 type SectionId = (typeof SECTIONS)[number][0];
@@ -172,10 +171,11 @@ function Settings() {
         {err("bio")}
       </label>
       <StylePrefs />
-      <h2 className="form-h">Ship-from address</h2>
+      <BrowseLocation />
+      <h2 className="form-h">Your area</h2>
       <p className="field-hint">
-        Used on your prepaid shipping labels. Only city, state and ZIP are needed. Shoppers see your
-        city and state; your ZIP code stays private.
+        Shown on your profile as city and state, and suggested as the location of new listings. Your
+        ZIP code stays private. Never share your street address publicly.
       </p>
       <div className="two">
         <label className="field">
@@ -233,9 +233,9 @@ function Settings() {
       <h2 className="form-h">Prototype data</h2>
       <p className="field-hint">
         {catalogSource === "supabase"
-          ? "Looks for sale and your profile are stored in the OOTDed database. Your own listings, saves, moodboards, bag, orders and sales are still kept in this browser, separately for each account."
-          : "Everything lives in this browser only."}{" "}
-        Resetting clears this account’s listings, saves, bag, orders and sales on this device.
+          ? "Listings, saves, moodboards, messages and your profile are stored in the OOTDed database. Your browsing location, recent searches and Sell draft are kept in this browser."
+          : "Everything, including messages, lives in this browser only."}{" "}
+        Resetting clears what this account keeps on this device.
       </p>
       <button
         type="button"
@@ -245,6 +245,9 @@ function Settings() {
           const keys = storageKeys(mode === "local" ? "local" : (account?.userId ?? "guest"));
           localStorage.removeItem(keys.main);
           localStorage.removeItem(keys.draft);
+          localStorage.removeItem(
+            `ootded:messages:${mode === "local" ? "local" : (account?.userId ?? "guest")}`,
+          );
           window.location.hash = "#/";
           window.location.reload();
         }}
@@ -255,14 +258,46 @@ function Settings() {
   );
 }
 
-/** Lets a seller set one of their pieces to Available, Reserved or Sold. */
+/** Where the person browses from (Discover's Nearby feed and distance filters). */
+function BrowseLocation() {
+  const { location, setLocation } = useStore();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <h2 className="form-h">Location preferences</h2>
+      <p className="field-hint">
+        Used to show nearby pieces and distances. Only a city is stored, never your exact location.
+      </p>
+      <div className="location-current">
+        <Icon.Pin />
+        <span>
+          {location.place ? (
+            <>
+              <strong>{location.place.label}</strong> · {radiusLabel(location.radius)}
+            </>
+          ) : (
+            "No location set"
+          )}
+        </span>
+        <button type="button" className="text-btn" onClick={() => setOpen(true)}>
+          {location.place ? "Change" : "Set location"}
+        </button>
+      </div>
+      {open && (
+        <LocationSheet initial={location} onSave={setLocation} onClose={() => setOpen(false)} />
+      )}
+    </>
+  );
+}
+
+/** Lets a seller set one of their pieces to Available, Pending or Sold. */
 function StatusPicker({ id, name, status }: { id: string; name: string; status: Status }) {
   const { setItemStatus } = useStore();
   return (
     <label className="row-status">
       <span className="sr-only">Status of {name}</span>
       <select value={status} onChange={(e) => setItemStatus(id, e.target.value as Status)}>
-        {(["available", "reserved", "sold"] as const).map((s) => (
+        {(["available", "pending", "sold"] as const).map((s) => (
           <option key={s} value={s}>
             {statusLabel[s]}
           </option>
@@ -310,117 +345,32 @@ function StylePrefs() {
   );
 }
 
-/** Purchase requests: answer the ones you received, follow the ones you sent. */
-function RequestsSection() {
-  const { requests, answerRequest, cancelRequest } = useStore();
-  const { mode } = useAuth();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const received = requests.filter((r) => r.direction === "received");
-  const sent = requests.filter((r) => r.direction === "sent");
-  const act = async (id: string, work: () => Promise<string | null>) => {
-    setBusy(id);
-    setError(null);
-    const e = await work();
-    setBusy(null);
-    if (e) setError(e);
-  };
-  if (mode === "local")
-    return <p className="field-hint">Purchase requests need a Supabase connection.</p>;
-
-  const row = (r: (typeof requests)[number]) => {
-    const found = itemById(r.itemId);
-    const who = r.direction === "received" ? `From @${r.buyer}` : `To @${r.seller}`;
-    const details = (
-      <span className="request-meta">
-        <span className={`request-pill is-${r.status}`}>
-          {r.direction === "received" && r.status === "pending"
-            ? "Needs your answer"
-            : r.status === "accepted" && found?.item.status !== "reserved"
-              ? "Accepted earlier · no longer reserved"
-              : r.direction === "received" && r.status === "accepted"
-                ? "Accepted · piece reserved"
-                : REQUEST_STATUS_LABEL[r.status]}
-        </span>
-        <span className="item-meta">{who}</span>
-        {r.message && <span className="request-message">“{r.message}”</span>}
-        {r.status === "pending" &&
-          (r.direction === "received" ? (
-            <span className="request-buttons">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy === r.id}
-                onClick={() => void act(r.id, () => answerRequest(r.id, true))}
-              >
-                Accept
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline"
-                disabled={busy === r.id}
-                onClick={() => void act(r.id, () => answerRequest(r.id, false))}
-              >
-                Decline
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="text-btn left"
-              disabled={busy === r.id}
-              onClick={() => void act(r.id, () => cancelRequest(r.id))}
-            >
-              Cancel request
-            </button>
-          ))}
-      </span>
-    );
-    return (
-      <li key={r.id} className="request-row">
-        {found ? (
-          <ItemRow outfit={found.outfit} item={found.item}>
-            <span />
-          </ItemRow>
-        ) : (
-          <p className="item-meta">This piece is no longer listed.</p>
-        )}
-        {details}
-      </li>
-    );
-  };
-
+/** Shortcuts to the person's saved looks, pieces and moodboards. */
+function SavedSection() {
+  const { savedOutfits, savedItems, boards } = useStore();
+  const links: [string, string, number][] = [
+    ["#/saved", "Saved looks", savedOutfits.size],
+    ["#/saved/items", "Saved pieces", savedItems.size],
+    ["#/saved/boards", "Moodboards", boards.length],
+  ];
   return (
-    <div className="requests">
-      {error && (
-        <div className="notice error" role="alert">
-          <strong>That didn’t work</strong>
-          <p>{error}</p>
-        </div>
-      )}
-      <h2 className="form-h">Received</h2>
-      {received.length ? (
-        <ul className="request-list">{received.map(row)}</ul>
-      ) : (
-        <p className="field-hint">
-          No requests yet. When a shopper asks you to hold a piece, accept or decline it here.
-          Accepting reserves the piece for them.
-        </p>
-      )}
-      <h2 className="form-h">Sent</h2>
-      {sent.length ? (
-        <ul className="request-list">{sent.map(row)}</ul>
-      ) : (
-        <p className="field-hint">
-          Use “Request to buy” on any available piece to ask the seller to hold it.
-        </p>
-      )}
-    </div>
+    <ul className="profile-links">
+      {links.map(([href, label, n]) => (
+        <li key={href}>
+          <a href={href}>
+            <strong>{label}</strong>
+            <span className="item-meta">{n}</span>
+            <span className="link-arrow">View</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export function Profile({ tab }: { tab?: string }) {
-  const { listings, purchased, orders, sales, profile, requests } = useStore();
+  const { listings, profile } = useStore();
+  const { conversations, unreadTotal } = useMessaging();
   const initial = (SECTIONS.find(([id]) => id === tab)?.[0] ?? "looks") as SectionId;
   const [active, setActive] = useState<SectionId>(initial);
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -432,16 +382,13 @@ export function Profile({ tab }: { tab?: string }) {
   }, [active]);
 
   const myItems = listings.flatMap((l) => l.items.map((item) => ({ outfit: l, item })));
-  const activeItems = myItems.filter(({ item }) => effectiveStatus(item, purchased) !== "sold");
-  // Pieces the seller marked Sold themselves (simulated sales are under Sold Items / Sales).
-  const markedSold = myItems.filter(
-    ({ item }) => item.status === "sold" && !purchased.has(item.id),
-  );
+  const byStatus = (st: Status) => myItems.filter(({ item }) => item.status === st);
+  const availableItems = byStatus("available");
+  const pendingItems = byStatus("pending");
+  const soldItems = byStatus("sold");
   const listingRow = ({ outfit, item }: (typeof myItems)[number]) => (
     <ItemRow key={item.id} outfit={outfit} item={item}>
       <span className="row-earn">
-        <span className="item-meta">You earn</span>
-        <b>{usd(Math.round(item.price * 90) / 100)}</b>
         <StatusPicker id={item.id} name={item.name} status={item.status} />
         <a
           className="text-btn row-edit"
@@ -453,19 +400,26 @@ export function Profile({ tab }: { tab?: string }) {
       </span>
     </ItemRow>
   );
-  const ratings = sales.filter((s) => s.rating).map((s) => s.rating as number);
-  const rating = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
-  const unread = sales.filter((s) => s.unread).length;
   const counts: Record<SectionId, number | null> = {
     looks: listings.length,
-    listings: activeItems.length,
-    sold: sales.length,
-    purchases: orders.length,
-    requests:
-      requests.filter((r) => r.direction === "received" && r.status === "pending").length || null,
-    sales: unread || null,
+    listings: availableItems.length,
+    pending: pendingItems.length || null,
+    sold: soldItems.length || null,
+    saved: null,
+    messages: unreadTotal || null,
     settings: null,
   };
+  const empty = (title: string, body: string, cta = true) => (
+    <div className="no-results">
+      <h2>{title}</h2>
+      <p>{body}</p>
+      {cta && (
+        <a className="btn btn-primary" href="#/sell">
+          Sell a look
+        </a>
+      )}
+    </div>
+  );
 
   function pick(id: SectionId) {
     setActive(id);
@@ -486,29 +440,16 @@ export function Profile({ tab }: { tab?: string }) {
         <p className="bio">{profile.bio || "Add a short bio in Settings."}</p>
         <dl className="stats">
           <div>
-            <dt>Seller rating</dt>
-            <dd>
-              {rating ? (
-                <>
-                  <Icon.Star /> {rating.toFixed(1)}
-                </>
-              ) : (
-                "New"
-              )}
-            </dd>
-            <span className="item-meta">
-              {rating
-                ? `${ratings.length} ${ratings.length === 1 ? "review" : "reviews"}`
-                : "No reviews yet"}
-            </span>
+            <dt>Looks</dt>
+            <dd>{listings.length}</dd>
           </div>
           <div>
-            <dt>Items sold</dt>
-            <dd>{sales.length}</dd>
+            <dt>Active</dt>
+            <dd>{availableItems.length + pendingItems.length}</dd>
           </div>
           <div>
-            <dt>Active listings</dt>
-            <dd>{activeItems.length}</dd>
+            <dt>Sold</dt>
+            <dd>{soldItems.length}</dd>
           </div>
         </dl>
 
@@ -516,6 +457,7 @@ export function Profile({ tab }: { tab?: string }) {
           className="occasion-list tabs profile-tabs"
           role="tablist"
           aria-label="Profile sections"
+          ref={tabsRef}
         >
           {SECTIONS.map(([id, label]) => (
             <button
@@ -539,80 +481,74 @@ export function Profile({ tab }: { tab?: string }) {
               ))}
             </div>
           ) : (
+            empty("No looks yet.", "Turn an outfit photo into listings in a few minutes.")
+          ))}
+
+        {active === "listings" &&
+          (availableItems.length ? (
+            <>
+              <p className="field-hint listing-hint">
+                Mark a piece Pending while you arrange a handover with a buyer, and Sold once it’s
+                gone. Shoppers see the change right away.
+              </p>
+              <div className="item-list">{availableItems.map(listingRow)}</div>
+            </>
+          ) : (
+            empty(
+              "No active listings.",
+              "Published pieces appear here until they’re pending or sold.",
+            )
+          ))}
+
+        {active === "pending" &&
+          (pendingItems.length ? (
+            <>
+              <p className="field-hint listing-hint">
+                Pending pieces stay visible, labelled Pending. Set one back to Available if the deal
+                falls through.
+              </p>
+              <div className="item-list">{pendingItems.map(listingRow)}</div>
+            </>
+          ) : (
+            empty(
+              "Nothing pending.",
+              "When you agree a sale with a buyer in Messages, mark the piece Pending here or on its listing.",
+              false,
+            )
+          ))}
+
+        {active === "sold" &&
+          (soldItems.length ? (
+            <>
+              <p className="field-hint listing-hint">
+                Sold by mistake? Set a piece back to Available to relist it.
+              </p>
+              <div className="item-list">{soldItems.map(listingRow)}</div>
+            </>
+          ) : (
+            empty("Nothing sold yet.", "Pieces you mark as Sold are collected here.", false)
+          ))}
+
+        {active === "saved" && <SavedSection />}
+
+        {active === "messages" &&
+          (conversations.length ? (
+            <>
+              <ConversationList list={conversations.slice(0, 5)} />
+              <a className="btn btn-outline" href="#/messages">
+                Open all messages
+              </a>
+            </>
+          ) : (
             <div className="no-results">
-              <h2>No looks yet.</h2>
-              <p>Turn an outfit photo into shoppable listings in a few minutes.</p>
-              <a className="btn btn-primary" href="#/sell">
-                Start selling
+              <h2>No conversations yet.</h2>
+              <p>Message a seller from any piece, or reply to buyers interested in yours.</p>
+              <a className="btn btn-primary" href="#/messages">
+                Go to Messages
               </a>
             </div>
           ))}
 
-        {active === "listings" && (
-          <>
-            {activeItems.length ? (
-              <>
-                <p className="field-hint listing-hint">
-                  Set each piece to Available, Reserved (on hold for a buyer) or Sold. Shoppers see
-                  the change right away.
-                </p>
-                <div className="item-list">{activeItems.map(listingRow)}</div>
-              </>
-            ) : (
-              <div className="no-results">
-                <h2>No active listings.</h2>
-                <p>Published pieces appear here until they sell.</p>
-                <a className="btn btn-primary" href="#/sell">
-                  Sell a look
-                </a>
-              </div>
-            )}
-            {markedSold.length > 0 && (
-              <>
-                <h2 className="form-h">Marked as sold</h2>
-                <p className="field-hint listing-hint">
-                  Sold somewhere else, or by mistake? Set a piece back to Available to relist it.
-                </p>
-                <div className="item-list">{markedSold.map(listingRow)}</div>
-              </>
-            )}
-          </>
-        )}
-
-        {active === "sold" &&
-          (sales.length ? (
-            <ul className="sold-grid">
-              {sales.map((s) => (
-                <li key={s.id}>
-                  <a href={`#/sale/${s.id}`} className="sold-card">
-                    <div className="sold-photo">
-                      <SaleThumb sale={s} />
-                      <span className="card-status status-sold">Sold</span>
-                    </div>
-                    <span className="item-brand">{s.line.brand}</span>
-                    <strong>{s.line.name}</strong>
-                    <span className="item-meta">
-                      {usd(s.line.price)} ·{" "}
-                      {new Date(s.placedAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </span>
-                    <SaleStatusBadge status={s.status} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="no-results">
-              <h2>Nothing sold yet.</h2>
-              <p>Pieces that sell will be collected here.</p>
-            </div>
-          ))}
-
-        {active === "purchases" && <OrderList />}
-        {active === "sales" && <SalesSection />}
-        {active === "requests" && <RequestsSection />}
         {active === "settings" && <Settings />}
       </main>
     </>

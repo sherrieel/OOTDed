@@ -1,24 +1,29 @@
 import { useState } from "react";
-import { effectiveStatus, itemById, money, photoUrl } from "../data";
+import { deliveryLabel, itemById, money, photoUrl } from "../data";
+import { distanceLabel, distanceTo } from "../location";
+import { sellerOf, useMessaging, useStartChat } from "../messaging";
 import { useStore } from "../store";
 import { BoardSheet } from "../components/BoardSheet";
-import { Header, Icon, ItemCrop, SaveButton, StatusBadge } from "../components/ui";
+import { Header, Icon, ItemCrop, StatusBadge } from "../components/ui";
 import { NotFound } from "./OutfitDetail";
 
 export function ProductDetail({ id }: { id: string }) {
   const found = itemById(id);
-  const { savedItems, toggleItem, bag, addToBag, purchased, heldForMe } = useStore();
+  const { savedItems, toggleItem, location } = useStore();
+  const { online } = useMessaging();
+  const startChat = useStartChat();
   const [view, setView] = useState(0);
   const [boards, setBoards] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   if (!found) return <NotFound />;
 
   const { outfit, item } = found;
-  const status = effectiveStatus(item, purchased);
-  // A seller accepted this shopper's request: the piece is reserved for them, so they can buy it.
-  const held = status === "reserved" && heldForMe.has(item.id);
-  const canBuy = (status === "available" || held) && !outfit.mine;
+  const status = item.status;
   const saved = savedItems.has(item.id);
-  const inBag = bag.includes(item.id);
+  const seller = sellerOf(outfit, online);
+  const miles = distanceTo(location.place, outfit.area);
+  const area = outfit.area?.label ?? outfit.location;
   const off = item.retail > 0 ? Math.round((1 - item.price / item.retail) * 100) : 0;
   const views: { label: string; zoom: number; offset: [number, number]; photo?: string }[] = item
     .photos?.length
@@ -59,7 +64,7 @@ export function ProductDetail({ id }: { id: string }) {
             </span>
             {status !== "available" && (
               <span className={`gallery-status status-${status}`}>
-                {status === "sold" ? "Sold" : "Reserved"}
+                {status === "sold" ? "Sold" : "Pending"}
               </span>
             )}
           </div>
@@ -102,64 +107,75 @@ export function ProductDetail({ id }: { id: string }) {
             {item.retail > 0 && <s>{money(item.retail)} retail</s>}
             {off > 0 && <span className="off">{off}% off</span>}
           </div>
+          <p className="price-note">
+            Asking price · {item.negotiable ? "Open to offers" : "Firm price"}
+          </p>
           <StatusBadge status={status} />
 
+          <ul className="listing-facts" aria-label="Pickup and shipping">
+            <li>
+              <Icon.Pin />
+              <span>
+                <strong>{area || "Location not shared"}</strong>
+                {miles !== null
+                  ? ` · ${distanceLabel(miles)} away`
+                  : location.place
+                    ? ""
+                    : " · Set your location to see the distance"}
+              </span>
+            </li>
+            <li>
+              <Icon.Truck />
+              <span>
+                <strong>{deliveryLabel(outfit)}</strong>
+                {" · arranged with the seller"}
+              </span>
+            </li>
+          </ul>
+
           <div className="actions">
-            <button
-              className="btn btn-primary"
-              type="button"
-              disabled={!canBuy}
-              onClick={() => {
-                window.location.hash = `#/checkout/${item.id}`;
-              }}
-            >
-              {outfit.mine
-                ? "This is your listing"
-                : held
-                  ? "Buy now · held for you"
-                  : status === "available"
-                    ? "Buy now"
-                    : status === "reserved"
-                      ? "Reserved for another buyer"
-                      : "Sold"}
-            </button>
+            {outfit.mine ? (
+              <a className="btn btn-primary" href={`#/edit/${item.id}`}>
+                Edit your listing
+              </a>
+            ) : (
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setChatError(null);
+                  const e = await startChat(seller, item.id);
+                  setBusy(false);
+                  if (e) setChatError(e);
+                }}
+              >
+                {busy ? "Opening chat…" : "Message Seller"}
+              </button>
+            )}
             <div className="actions-row">
-              {inBag ? (
-                <a className="btn btn-outline" href="#/bag">
-                  In your bag · View
-                </a>
-              ) : (
-                <button
-                  className="btn btn-outline"
-                  type="button"
-                  disabled={!canBuy}
-                  onClick={() => addToBag(item.id)}
-                >
-                  Add to bag
-                </button>
-              )}
-              <SaveButton
-                inline
-                saved={saved}
-                onToggle={() => toggleItem(item.id)}
-                label={item.name}
-              />
+              <button
+                className={`btn btn-outline ${saved ? "is-saved" : ""}`}
+                type="button"
+                aria-pressed={saved}
+                onClick={() => toggleItem(item.id)}
+              >
+                <Icon.Heart filled={saved} size={18} />
+                {saved ? "Saved" : "Save"}
+              </button>
             </div>
+            {chatError && (
+              <p className="field-error" role="alert">
+                {chatError}
+              </p>
+            )}
           </div>
 
           {saved && (
             <button type="button" className="text-btn left" onClick={() => setBoards(true)}>
               Add to moodboard
             </button>
-          )}
-
-          {!outfit.mine && (
-            <RequestPanel
-              itemId={item.id}
-              available={status === "available"}
-              reserved={status === "reserved"}
-              demo={!!outfit.demoSeller}
-            />
           )}
 
           <dl className="specs">
@@ -188,10 +204,14 @@ export function ProductDetail({ id }: { id: string }) {
             <p>{item.flaws}</p>
           </div>
 
-          <a className="seller-card" href={`#/outfit/${outfit.id}`}>
-            <span className="avatar" aria-hidden>
-              {outfit.seller[1].toUpperCase()}
-            </span>
+          <a className="seller-card" href={`#/seller/${seller.username}`}>
+            {seller.avatar ? (
+              <img className="avatar" src={seller.avatar} alt="" />
+            ) : (
+              <span className="avatar" aria-hidden>
+                {outfit.seller[1].toUpperCase()}
+              </span>
+            )}
             <div>
               <strong>{outfit.seller}</strong>
               <span className="item-meta">
@@ -204,138 +224,27 @@ export function ProductDetail({ id }: { id: string }) {
                 )}
               </span>
               <span className="item-meta">
-                {outfit.location} · {outfit.reply}
+                {area}
+                {outfit.reply ? ` · ${outfit.reply}` : ""}
               </span>
             </div>
-            <span className="link-arrow">View look</span>
+            <span className="link-arrow">View profile</span>
+          </a>
+          <a className="text-btn left" href={`#/outfit/${outfit.id}`}>
+            See the full look
           </a>
 
-          <div className="assurance">
-            <div>
-              <Icon.Truck />
-              <p>
-                <strong>Shipping</strong>Ships within 2 business days with tracking. $6.50 flat
-                rate, free over $75 from this seller.
-              </p>
-            </div>
-            <div>
-              <Icon.Shield />
-              <p>
-                <strong>Buyer Protection</strong>Your payment is held until you confirm delivery.
-                Full refund if it isn't as described.
-              </p>
-            </div>
+          <div className="notice how-it-works">
+            <strong>How buying works on OOTDed</strong>
+            <p>
+              Message the seller to ask questions, agree on a price and arrange local pickup or
+              shipping between yourselves. OOTDed does not process payments, handle shipping or
+              offer buyer protection.
+            </p>
           </div>
         </section>
       </main>
       {boards && <BoardSheet kind="item" id={item.id} onClose={() => setBoards(false)} />}
     </>
-  );
-}
-
-/** Ask the seller to hold a piece (a purchase request), or see and cancel the request you sent. */
-function RequestPanel({
-  itemId,
-  available,
-  reserved,
-  demo,
-}: {
-  itemId: string;
-  available: boolean;
-  reserved: boolean;
-  demo: boolean;
-}) {
-  const { requests, sendRequest, cancelRequest } = useStore();
-  const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // An accepted request only holds the piece while the seller keeps it reserved; if they relist
-  // or sell it, the shopper can send a new request.
-  const mine = requests.find(
-    (r) =>
-      r.itemId === itemId &&
-      r.direction === "sent" &&
-      (r.status === "pending" || (r.status === "accepted" && reserved)),
-  );
-  const run = async (work: () => Promise<string | null>) => {
-    setBusy(true);
-    setError(null);
-    const e = await work();
-    setBusy(false);
-    if (e) setError(e);
-    return e;
-  };
-
-  if (mine)
-    return (
-      <div className="notice request-status" role="status">
-        <strong>{mine.status === "accepted" ? "Request accepted" : "Request sent"}</strong>
-        <p>
-          {mine.status === "accepted"
-            ? "The seller is holding this piece for you. Use Buy now to complete the (simulated) purchase."
-            : demo
-              ? "This is a demo seller, so your request won’t get a reply. Requests to real sellers are answered from their profile."
-              : "Waiting for the seller to accept or decline. You’ll see the answer here and under Profile → Requests."}
-        </p>
-        {mine.status === "pending" && (
-          <button
-            type="button"
-            className="text-btn left"
-            disabled={busy}
-            onClick={() => void run(() => cancelRequest(mine.id))}
-          >
-            {busy ? "Cancelling…" : "Cancel request"}
-          </button>
-        )}
-        {error && <p className="field-error">{error}</p>}
-      </div>
-    );
-  if (!available) return null;
-  if (!open)
-    return (
-      <div className="request-start">
-        <button type="button" className="btn btn-outline" onClick={() => setOpen(true)}>
-          Request to buy
-        </button>
-        <p className="field-hint">Ask the seller to hold it for you. No payment now.</p>
-      </div>
-    );
-  return (
-    <form
-      className="form request-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!(await run(() => sendRequest(itemId, message)))) setOpen(false);
-      }}
-    >
-      <label className="field">
-        <span className="field-label">Message to the seller (optional)</span>
-        <textarea
-          rows={2}
-          maxLength={300}
-          value={message}
-          placeholder="Hi! Could you hold this for me?"
-          onChange={(e) => setMessage(e.target.value)}
-        />
-      </label>
-      <p className="field-hint">
-        The seller can accept (the piece is then held for you) or decline.
-        {demo && " This is a demo seller, so this request won’t get a reply."}
-      </p>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="request-actions">
-        <button type="button" className="btn btn-outline" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Sending…" : "Send request"}
-        </button>
-      </div>
-    </form>
   );
 }

@@ -326,3 +326,63 @@ test("listings: a seller manages their own; others can't touch them", async () =
   });
   expect(rows(aDelete)).toHaveLength(1);
 });
+
+test("messages: private to the two people in a conversation; blocking stops replies", async () => {
+  const rpc = (fn: string, token: string, body: Record<string, unknown> = {}) =>
+    rest(page, `rpc/${fn}`, { method: "POST", token, body });
+  const started = await rpc("start_conversation", a.token, { p_recipient: b.profileId });
+  expect(started.status, JSON.stringify(started)).toBe(200);
+  const id = started.body as string;
+  // Starting again finds the same conversation.
+  expect((await rpc("start_conversation", a.token, { p_recipient: b.profileId })).body).toBe(id);
+
+  const text = `Hi from A ${Date.now()}`;
+  const sent = await rpc("send_message", a.token, { p_conversation: id, p_body: text });
+  expect(sent.status, JSON.stringify(sent)).toBe(200);
+
+  // B sees it in their inbox, unread, and can read the thread.
+  const inbox = rows(await rpc("my_conversations", b.token));
+  const convo = inbox.find((c) => c.id === id);
+  expect(convo).toMatchObject({ other_id: a.profileId, last_body: text, last_mine: false });
+  expect(convo!.unread as number).toBeGreaterThanOrEqual(1);
+  const thread = rows(
+    await rest(page, `messages?conversation_id=eq.${id}&select=body,sender_id`, {
+      token: b.token,
+    }),
+  );
+  expect(thread.at(-1)).toEqual({ body: text, sender_id: a.profileId });
+  await rpc("mark_conversation_read", b.token, { p_conversation: id });
+  const read = rows(await rpc("my_conversations", b.token)).find((c) => c.id === id);
+  expect(read!.unread).toBe(0);
+
+  // Nobody can write to the tables directly or pretend to be the other person.
+  const forged = await rest(page, "messages", {
+    method: "POST",
+    token: b.token,
+    body: { conversation_id: id, sender_id: a.profileId, body: "forged" },
+  });
+  expect(isDenied(forged), JSON.stringify(forged)).toBe(true);
+
+  // Once B blocks A, A can't send; unblocking restores it.
+  const ok = (r: { status: number }) => [200, 204].includes(r.status);
+  expect(ok(await rpc("block_user", b.token, { p_profile: a.profileId }))).toBe(true);
+  const refused = await rpc("send_message", a.token, {
+    p_conversation: id,
+    p_body: "still there?",
+  });
+  expect(refused.status, JSON.stringify(refused)).toBe(400);
+  expect(rows(await rpc("my_conversations", a.token)).find((c) => c.id === id)).toMatchObject({
+    blocked_me: true,
+  });
+  expect(ok(await rpc("unblock_user", b.token, { p_profile: a.profileId }))).toBe(true);
+
+  // Reports are write-only: B can file one but not read reports back.
+  const report = await rpc("report_user", b.token, {
+    p_profile: a.profileId,
+    p_conversation: id,
+    p_reason: "other",
+    p_details: "Automated test report",
+  });
+  expect(ok(report), JSON.stringify(report)).toBe(true);
+  expect(isDenied(await rest(page, "reports?select=*", { token: b.token }))).toBe(true);
+});
