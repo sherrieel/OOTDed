@@ -103,7 +103,8 @@ test("private ship-from details: only the owner can read or write them", async (
     body: mine,
     prefer: "resolution=merge-duplicates,return=representation",
   });
-  expect(save.status, JSON.stringify(save)).toBe(201);
+  // 201 on the first run, 200 when the row already exists (upsert).
+  expect([200, 201], JSON.stringify(save)).toContain(save.status);
 
   const bReads = await rest(page, `profile_private?profile_id=eq.${a.profileId}`, {
     token: b.token,

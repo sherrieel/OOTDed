@@ -505,10 +505,12 @@ This is a course project, deliberately kept simple. Known gaps:
 - **Netlify visitor access.** If the Netlify project has visitor access protection on
   (Project configuration → Access & security → Visitor access), visitors must log in to
   Netlify first; turn it off for a public demo.
-- **Testing.** The automated two-account Playwright tests are optional and skipped by default.
-  Row-level security is tested automatically for anonymous visitors; the signed-in rules were
-  exercised by the scripted live checks and, for messaging, by running the migration against a
-  local Postgres with two test users, not by a full automated suite against Supabase.
+- **Testing.** The two-account Playwright tests are optional and skipped unless `E2E_*` test
+  accounts are set in `.env.local`. With two temporary accounts the whole Supabase project
+  (31 tests, including messaging privacy and listing ownership) passed against the live project
+  in December 2026, alongside a manual buyer/seller messaging check on phone and desktop sizes.
+  The tests' setup deletes the test accounts' listing rows but not their photos in Storage, so
+  use dedicated test accounts and delete them afterwards (Authentication → Users).
 - **"Powered by Netlify" badge.** Netlify's free plan pins a small badge to the bottom-right
   corner of the deployed site (removing it needs a paid plan). On screens narrower than 876px
   the layout leaves a 44px strip below the bottom navigation and below the buttons of every

@@ -4,10 +4,13 @@ import { E2E, hasTestAccounts, passwordSession, SUPABASE_URL } from "./helpers";
 // The real screens, on a phone-sized viewport.
 test.use({ ...devices["Pixel 7"] });
 
-async function logIn(page: Page, email: string, password = E2E.password) {
+async function logIn(page: Page, email: string, password = E2E.password, expectSuccess = true) {
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
+  // Wait until the log-in form is gone (the session is in place) before the next step.
+  if (expectSuccess)
+    await expect(page.getByRole("textbox", { name: "Email" })).toBeHidden({ timeout: 15_000 });
 }
 async function logOut(page: Page) {
   await page.goto("/#/profile/settings");
@@ -289,7 +292,7 @@ test.describe("sign-up with email confirmation (no real emails)", () => {
       ),
     );
     await page.goto("/#/login");
-    await logIn(page, "waiting@example.com", "a long test password");
+    await logIn(page, "waiting@example.com", "a long test password", false);
     await expect(page.getByRole("alert").first()).toContainText(
       "Confirm your email address first, using the link we sent you.",
     );
@@ -322,7 +325,7 @@ test.describe("existing accounts", () => {
 
   test("wrong password gives a clear message", async ({ page }) => {
     await page.goto("/#/login");
-    await logIn(page, E2E.a.email, `${E2E.password}-wrong`);
+    await logIn(page, E2E.a.email, `${E2E.password}-wrong`, false);
     await expect(page.getByRole("alert")).toContainText("Email or password is incorrect.");
   });
 
@@ -340,9 +343,7 @@ test.describe("existing accounts", () => {
     await page.goto("/#/profile");
     await logIn(page, E2E.b.email);
     await page.getByRole("tab", { name: "Settings" }).click();
-    await expect(
-      page.getByText(/Looks for sale and your profile are stored in the OOTDed database/),
-    ).toBeVisible();
+    await expect(page.getByText(/your profile are stored in the OOTDed database/)).toBeVisible();
     const bio = `Thrifting since ${Date.now()}`;
     await page.getByRole("textbox", { name: "Display name" }).fill("Tester B");
     await page.getByRole("textbox", { name: "Bio" }).fill(bio);
