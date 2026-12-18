@@ -38,7 +38,7 @@ function Screen() {
   const authRoute = route.name === "login" || route.name === "signup";
   const active =
     route.name === "saved" || route.name === "board"
-      ? "Saved"
+      ? "" // Saved lives in the header (heart), not the bottom navigation
       : route.name === "search"
         ? "Search"
         : route.name === "sell"

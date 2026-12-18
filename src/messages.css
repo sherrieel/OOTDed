@@ -168,32 +168,14 @@ a.seller-row {
   margin-bottom: 4px;
 }
 
-/* ---------- profile ---------- */
-.profile-links {
-  display: flex;
-  flex-direction: column;
-  list-style: none;
-}
-.profile-links a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  border-bottom: 1px solid var(--line);
-}
-.profile-links strong {
-  flex: 1;
-  font-family: "DM Sans:Medium", Arial, sans-serif;
-  font-size: 14px;
-  font-weight: 500;
-}
+/* ---------- seller page ---------- */
 .seller-page .profile-head .item-meta svg {
   width: 14px;
   height: 14px;
   color: var(--wine);
 }
 .seller-page .actions {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 /* ---------- inbox ---------- */
@@ -286,9 +268,6 @@ a.seller-row {
   aspect-ratio: 4 / 5;
   border-radius: 2px;
   background-color: #eee9e2;
-}
-.chat-thumb.is-large {
-  width: 64px;
 }
 
 /* ---------- chat ---------- */
@@ -390,21 +369,21 @@ a.seller-row {
 }
 .bubble {
   max-width: 80%;
-  padding: 9px 13px;
-  border-radius: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
   font-size: 14px;
   line-height: 1.45;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .is-mine .bubble {
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 3px;
   background: var(--wine);
   color: var(--ivory);
 }
 .is-theirs .bubble {
   border: 1px solid var(--line);
-  border-bottom-left-radius: 4px;
+  border-bottom-left-radius: 3px;
   background: #fff;
 }
 .bubble.is-sending {
@@ -422,13 +401,13 @@ a.seller-row {
 /* The composer stays just above the bottom nav (and the Netlify badge strip). */
 .composer-wrap {
   position: sticky;
-  bottom: calc(76px + var(--bottom-inset));
+  bottom: calc(var(--nav-height) + var(--bottom-inset));
   z-index: 10;
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin: auto -16px 0;
-  padding: 10px 16px;
+  padding: 8px 16px;
   border-top: 1px solid var(--line);
   background: rgb(250 248 244 / 96%);
   backdrop-filter: blur(8px);
@@ -441,10 +420,11 @@ a.seller-row {
 }
 .quick-messages .chip-btn {
   flex: none;
-  min-height: 36px;
-  border-radius: 18px;
+  min-height: 34px;
+  border-radius: 2px;
   color: var(--wine);
   white-space: nowrap;
+  font-size: 12px;
 }
 .composer {
   display: flex;
@@ -455,9 +435,9 @@ a.seller-row {
   flex: 1;
   min-height: 44px;
   max-height: 120px;
-  padding: 11px 14px;
+  padding: 11px 12px;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 2px;
   background: #fff;
   font-size: 16px;
   line-height: 1.3;
@@ -470,7 +450,7 @@ a.seller-row {
 .composer .btn {
   width: auto;
   min-height: 44px;
-  border-radius: 22px;
+  border-radius: 2px;
 }
 .composer-blocked {
   color: var(--muted);
@@ -500,4 +480,43 @@ a.seller-row {
   width: 18px;
   height: 18px;
   accent-color: var(--wine);
+}
+
+/* Compact item bar at the top of a chat (name on one line, price · status · area below). */
+.chat-item {
+  padding: 8px 10px;
+}
+.chat-item-body strong .item-brand {
+  margin-right: 2px;
+}
+.chat-item-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.chat-item-line b {
+  font-family: "DM Sans:SemiBold", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}
+.chat-item-line .item-place {
+  color: var(--muted);
+}
+.safety-notice {
+  gap: 8px;
+  padding: 10px 12px;
+}
+.safety-notice svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.safety-notice p {
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.seller-page .stats {
+  margin-top: 10px;
 }

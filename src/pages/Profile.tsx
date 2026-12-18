@@ -9,8 +9,6 @@ import { LocationSheet } from "../components/LocationSheet";
 import { fileToAvatar } from "../sell";
 import { storageKeys, useStore } from "../store";
 import { OutfitCard } from "./Discover";
-import { ConversationList } from "./Messages";
-import { useMessaging } from "../messaging";
 import "../profile.css";
 
 const SECTIONS = [
@@ -18,8 +16,6 @@ const SECTIONS = [
   ["listings", "Active"],
   ["pending", "Pending"],
   ["sold", "Sold"],
-  ["saved", "Saved"],
-  ["messages", "Messages"],
   ["settings", "Settings"],
 ] as const;
 type SectionId = (typeof SECTIONS)[number][0];
@@ -345,32 +341,8 @@ function StylePrefs() {
   );
 }
 
-/** Shortcuts to the person's saved looks, pieces and moodboards. */
-function SavedSection() {
-  const { savedOutfits, savedItems, boards } = useStore();
-  const links: [string, string, number][] = [
-    ["#/saved", "Saved looks", savedOutfits.size],
-    ["#/saved/items", "Saved pieces", savedItems.size],
-    ["#/saved/boards", "Moodboards", boards.length],
-  ];
-  return (
-    <ul className="profile-links">
-      {links.map(([href, label, n]) => (
-        <li key={href}>
-          <a href={href}>
-            <strong>{label}</strong>
-            <span className="item-meta">{n}</span>
-            <span className="link-arrow">View</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function Profile({ tab }: { tab?: string }) {
   const { listings, profile } = useStore();
-  const { conversations, unreadTotal } = useMessaging();
   const initial = (SECTIONS.find(([id]) => id === tab)?.[0] ?? "looks") as SectionId;
   const [active, setActive] = useState<SectionId>(initial);
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -405,8 +377,6 @@ export function Profile({ tab }: { tab?: string }) {
     listings: availableItems.length,
     pending: pendingItems.length || null,
     sold: soldItems.length || null,
-    saved: null,
-    messages: unreadTotal || null,
     settings: null,
   };
   const empty = (title: string, body: string, cta = true) => (
@@ -527,26 +497,6 @@ export function Profile({ tab }: { tab?: string }) {
             </>
           ) : (
             empty("Nothing sold yet.", "Pieces you mark as Sold are collected here.", false)
-          ))}
-
-        {active === "saved" && <SavedSection />}
-
-        {active === "messages" &&
-          (conversations.length ? (
-            <>
-              <ConversationList list={conversations.slice(0, 5)} />
-              <a className="btn btn-outline" href="#/messages">
-                Open all messages
-              </a>
-            </>
-          ) : (
-            <div className="no-results">
-              <h2>No conversations yet.</h2>
-              <p>Message a seller from any piece, or reply to buyers interested in yours.</p>
-              <a className="btn btn-primary" href="#/messages">
-                Go to Messages
-              </a>
-            </div>
           ))}
 
         {active === "settings" && <Settings />}

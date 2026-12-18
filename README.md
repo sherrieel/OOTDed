@@ -42,6 +42,8 @@ prototype but no longer depends on Figma in any way.
   quick messages; an inbox with photos, last message, time and unread counts; block and report.
   The built-in demo sellers reply automatically.
 - **Social:** likes with counts and comments on looks.
+- **Navigation:** five tabs at the bottom (**Discover**, **Search**, **Sell** in the centre,
+  **Messages**, **Profile**); **Saved** is the heart in the top-right of the main header.
 - **Saved looks, saved pieces and moodboards:** moodboards are editable collages; add saved
   looks, pieces and your own images, then move, resize, rotate, layer and recolour the
   background; autosaved and identical on every device.
@@ -228,7 +230,7 @@ is reached.
 - **Sessions** are kept in the browser and refreshed automatically, so you stay logged in across
   reloads until you choose **Profile → Settings → Log out**.
 - **Guests** can browse looks, open products and seller pages, search and filter. **Sell**,
-  **Messages**, **Saved**, **Profile**, **Message Seller** and the save (bookmark) buttons show
+  **Messages**, **Saved** (header heart), **Profile**, **Message Seller** and the save buttons show
   the log-in screen instead, and after logging in you return to where you were.
 - **Profile → Settings** edits the display name, bio and your area (city, state, private ZIP),
   saved to the database with **Save profile**, and your browsing location. Shoppers see your city

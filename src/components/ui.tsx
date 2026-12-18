@@ -198,6 +198,22 @@ export function ItemCrop({
   );
 }
 
+/** Saved looks, pieces and moodboards: the heart in the top-right of the main header. */
+function SavedLink() {
+  // Pages re-render on every route change, so reading the hash here stays current.
+  const here = /^#\/saved(\/|$)/.test(window.location.hash);
+  return (
+    <a
+      className={`header-action header-saved ${here ? "is-active" : ""}`}
+      href="#/saved"
+      aria-label="Saved"
+      aria-current={here ? "page" : undefined}
+    >
+      <Icon.Heart size={24} />
+    </a>
+  );
+}
+
 export function Header({
   title,
   onBack,
@@ -215,6 +231,7 @@ export function Header({
           OOTDed
         </a>
         <p className="brand-line">A second life for a great outfit.</p>
+        <SavedLink />
       </header>
     );
   }
@@ -236,7 +253,6 @@ export function BottomNav({ active }: { active: string }) {
     ["Search", "30eb8.svg", "#/search"],
     ["Sell", "44d73.svg", "#/sell"],
     ["Messages", "messages.svg", "#/messages"],
-    ["Saved", "d4fa6.svg", "#/saved"],
     ["Profile", "f62f1.svg", "#/profile"],
   ];
   return (

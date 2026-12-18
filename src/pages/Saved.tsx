@@ -51,7 +51,7 @@ export function Saved({ tab: initialTab }: { tab?: string }) {
             className={tab === "looks" ? "is-active" : ""}
             onClick={() => setTab("looks")}
           >
-            Saved Looks ({looks.length})
+            Looks ({looks.length})
           </button>
           <button
             role="tab"
@@ -59,7 +59,7 @@ export function Saved({ tab: initialTab }: { tab?: string }) {
             className={tab === "items" ? "is-active" : ""}
             onClick={() => setTab("items")}
           >
-            Saved Items ({items.length})
+            Pieces ({items.length})
           </button>
           <button
             role="tab"

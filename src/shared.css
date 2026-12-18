@@ -54,3 +54,33 @@
 .stats a {
   display: contents;
 }
+
+/* Saved: outlined heart in the top-right of the main header (replaces the old bag icon). */
+.header-saved {
+  margin-left: auto;
+  color: var(--ink);
+  transition: color 160ms;
+}
+.header-saved:hover,
+.header-saved.is-active {
+  color: var(--wine);
+}
+.header-saved.is-active svg {
+  fill: currentColor;
+}
+
+/* Quiet safety actions under the seller's Message button. */
+.seller-safety {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.seller-safety .text-btn {
+  color: var(--muted);
+}
+.seller-safety .text-btn:hover {
+  color: var(--wine);
+}

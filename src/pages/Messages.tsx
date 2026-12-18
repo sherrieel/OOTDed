@@ -195,23 +195,28 @@ function Chat({ id }: { id: string }) {
           <span>
             <strong>{other.displayName}</strong>
             <span className="item-meta">
-              {other.location || "Location not shared"}
-              {other.isDemo ? " · Demo seller (replies automatically)" : ""}
+              {[
+                other.location || item?.area,
+                other.isDemo ? "Demo seller (replies automatically)" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </span>
         </a>
 
         {item && (
           <a className="chat-item" href={`#/product/${item.id}`}>
-            <ItemThumb item={item} className="is-large" />
+            <ItemThumb item={item} />
             <span className="chat-item-body">
-              <span className="item-brand">{item.brand}</span>
-              <strong>{item.name}</strong>
-              <span className="item-price">
-                <b>{money(item.price)}</b> <span className="item-meta">asking</span>
+              <strong>
+                <span className="item-brand">{item.brand}</span> {item.name}
+              </strong>
+              <span className="chat-item-line">
+                <b>{money(item.price)}</b>
+                <StatusBadge status={item.status} />
+                {item.area && <span className="item-place">{item.area}</span>}
               </span>
-              <StatusBadge status={item.status} />
-              {item.area && <span className="item-place">{item.area}</span>}
             </span>
           </a>
         )}

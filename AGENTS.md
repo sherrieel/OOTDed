@@ -16,7 +16,9 @@ transactions: buyers message sellers and arrange pickup/shipping themselves. Sta
 ## Project structure
 
 - `src/main.tsx`: entry point; imports `polish.css` and `index.css`, mounts `App`
-- `src/App.tsx`: screen switcher + bottom navigation, driven by `src/router.ts` (hash routes)
+- `src/App.tsx`: screen switcher + bottom navigation, driven by `src/router.ts` (hash routes).
+  Bottom nav is five tabs (Discover, Search, Sell, Messages, Profile); Saved is only the heart in
+  the main header (`SavedLink` in `components/ui.tsx`). Don't add a second Saved destination.
 - `src/auth.tsx`: `AuthProvider` / `useAuth` (Supabase Auth, or an always-signed-in "local" demo
   account when Supabase is not configured); `requestSignIn(gate)` sends guests to log in
 - `src/store.tsx`: app state in one React context; signed-in saves/moodboards come from Supabase,

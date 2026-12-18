@@ -51,11 +51,15 @@
 .quick-add {
   min-height: 40px;
 }
+.chips li:has(> a) {
+  padding: 0;
+}
 .chips a {
   display: flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
 }
 .progress-bars button {
   position: relative;

@@ -84,9 +84,9 @@ button:disabled {
   padding: 8px 16px 40px;
 }
 .page-title {
-  margin: 8px 0 18px;
+  margin: 4px 0 14px;
   font-family: "Bodoni Moda:Regular", Georgia, serif;
-  font-size: 30px;
+  font-size: 26px;
   font-weight: 400;
 }
 .placeholder {
@@ -99,7 +99,7 @@ button:disabled {
 }
 .placeholder h1 {
   font-family: "Bodoni Moda:Regular", Georgia, serif;
-  font-size: 32px;
+  font-size: 24px;
   font-weight: 400;
 }
 .placeholder p {
@@ -111,7 +111,7 @@ button:disabled {
 .btn {
   display: inline-flex;
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   padding: 0 20px;
@@ -366,8 +366,8 @@ button:disabled {
 }
 .caption {
   font-family: "Bodoni Moda:Regular", Georgia, serif;
-  font-size: 22px;
-  line-height: 1.3;
+  font-size: 18px;
+  line-height: 1.4;
 }
 .chips {
   display: flex;
@@ -397,7 +397,7 @@ button:disabled {
 .section-head h2,
 .prose h2 {
   font-family: "Bodoni Moda:Regular", Georgia, serif;
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 400;
 }
 
@@ -501,6 +501,8 @@ button:disabled {
   aspect-ratio: 4 / 5;
   overflow: hidden;
   background: #eee9e2;
+  max-height: 60vh;
+  width: 100%;
 }
 .gallery-image {
   width: 100%;
@@ -560,15 +562,15 @@ button:disabled {
 .product-info {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 22px 16px 0;
+  gap: 12px;
+  padding: 18px 16px 0;
   align-items: flex-start;
 }
 .product-title {
   font-family: "Bodoni Moda:Regular", Georgia, serif;
-  font-size: 32px;
+  font-size: 24px;
   font-weight: 400;
-  line-height: 1.1;
+  line-height: 1.2;
 }
 .price-block {
   display: flex;
@@ -577,7 +579,7 @@ button:disabled {
 }
 .price-block b {
   font-family: "DM Sans:SemiBold", Arial, sans-serif;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
 }
 .price-block b.is-struck {
@@ -724,7 +726,7 @@ button:disabled {
 }
 .sheet h2 {
   font-family: "Bodoni Moda:Regular", Georgia, serif;
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 400;
   margin-bottom: 12px;
 }
@@ -792,11 +794,14 @@ button:disabled {
 }
 
 .tabs {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .tabs button {
   height: 44px;
+  flex: none;
 }
 .saved-grid {
   display: grid;
@@ -958,4 +963,10 @@ button:disabled {
 }
 .request-status {
   margin: 0;
+}
+
+/* Page tabs (Saved, search results) span the column and scroll if they don't fit. */
+.occasion-list.tabs {
+  width: auto;
+  max-width: 100%;
 }

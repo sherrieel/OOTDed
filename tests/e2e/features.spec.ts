@@ -27,6 +27,52 @@ test("search finds items by brand and the availability filter applies", async ({
   await expect(chip).toHaveAttribute("aria-pressed", "true");
 });
 
+test("navigation: five bottom tabs, Saved is the heart in the header", async ({ page }) => {
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1366, height: 900 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Primary navigation" });
+    await expect(nav.getByRole("link")).toHaveText([
+      "Discover",
+      "Search",
+      "Sell",
+      "Messages",
+      "Profile",
+    ]);
+    // Exactly one Saved destination: the header heart. No bag or cart anywhere.
+    await expect(page.getByRole("link", { name: "Saved" })).toHaveCount(1);
+    await expect(page.locator('a[href*="bag"], a[href*="cart"], .bag-button')).toHaveCount(0);
+
+    // Saved content is still there behind the heart.
+    await page.goto("/#/outfit/sofia");
+    await page.locator("button.btn", { hasText: /Save this look|Saved to your looks/ }).click();
+    await page.goto("/#/search");
+    await page.getByRole("link", { name: "Saved" }).click();
+    await expect(page).toHaveURL(/#\/saved$/);
+    await expect(page.getByRole("link", { name: "Saved" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1, name: "Saved" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Moodboards/ })).toBeVisible();
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+    await page.evaluate(() => localStorage.clear());
+  }
+  // Old Profile tabs now point at the real destinations.
+  await page.goto("/#/profile/saved");
+  await expect(page.getByRole("heading", { level: 1, name: "Saved" })).toBeVisible();
+  await page.goto("/#/profile/messages");
+  await expect(page.getByRole("heading", { level: 1, name: "Messages" })).toBeVisible();
+  await page.goto("/#/profile");
+  await expect(page.getByRole("tab")).toHaveText([
+    "My Looks",
+    "Active",
+    "Pending",
+    "Sold",
+    "Settings",
+  ]);
+});
+
 test("saving a look shows it in Saved and survives a reload", async ({ page }) => {
   await page.goto("/#/outfit/sofia");
   // The photo's bookmark icon and the text button share a label; use the text button.

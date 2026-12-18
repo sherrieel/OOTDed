@@ -20,6 +20,9 @@ export function parse(hash: string): Route {
   if (name === "edit" && id) return { name: "edit", id };
   if (name === "board" && id) return { name: "board", id, edit: extra === "edit" };
   if (name === "saved") return { name: "saved", id };
+  // Old profile tabs: Saved and Messages now have their own destinations.
+  if (name === "profile" && id === "saved") return { name: "saved" };
+  if (name === "profile" && id === "messages") return { name: "messages" };
   if (name === "profile") return { name: "profile", id };
   if (name === "messages") return { name: "messages", id: id || undefined };
   if (name === "seller" && id) return { name: "seller", id: id.replace(/^@/, "") };

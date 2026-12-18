@@ -142,10 +142,10 @@ export function SellerProfile({ username }: { username: string }) {
             {blocked ? "You blocked this user" : busy ? "Opening chat…" : "Message"}
           </button>
           {signedIn && (
-            <div className="actions-row">
+            <div className="seller-safety">
               <button
                 type="button"
-                className="btn btn-outline"
+                className="text-btn"
                 onClick={async () => {
                   const e = await m.setBlocked(person, !blocked);
                   if (e) setError(e);
@@ -157,7 +157,8 @@ export function SellerProfile({ username }: { username: string }) {
               >
                 {blocked ? "Unblock" : "Block"}
               </button>
-              <button type="button" className="btn btn-outline" onClick={() => setReporting(true)}>
+              <span aria-hidden>·</span>
+              <button type="button" className="text-btn" onClick={() => setReporting(true)}>
                 Report
               </button>
             </div>
