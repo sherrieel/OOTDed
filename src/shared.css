@@ -55,7 +55,7 @@
   display: contents;
 }
 
-/* Saved: outlined heart in the top-right of the main header (replaces the old bag icon). */
+/* Saved: outlined bookmark in the top-right of the main header (replaces the old bag icon). */
 .header-saved {
   margin-left: auto;
   color: var(--ink);

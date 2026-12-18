@@ -27,7 +27,7 @@ test("search finds items by brand and the availability filter applies", async ({
   await expect(chip).toHaveAttribute("aria-pressed", "true");
 });
 
-test("navigation: five bottom tabs, Saved is the heart in the header", async ({ page }) => {
+test("navigation: five bottom tabs, Saved is the bookmark in the header", async ({ page }) => {
   for (const size of [
     { width: 390, height: 844 },
     { width: 1366, height: 900 },
@@ -42,11 +42,11 @@ test("navigation: five bottom tabs, Saved is the heart in the header", async ({ 
       "Messages",
       "Profile",
     ]);
-    // Exactly one Saved destination: the header heart. No bag or cart anywhere.
+    // Exactly one Saved destination: the header bookmark. No bag or cart anywhere.
     await expect(page.getByRole("link", { name: "Saved" })).toHaveCount(1);
     await expect(page.locator('a[href*="bag"], a[href*="cart"], .bag-button')).toHaveCount(0);
 
-    // Saved content is still there behind the heart.
+    // Saved content is still there behind the bookmark.
     await page.goto("/#/outfit/sofia");
     await page.locator("button.btn", { hasText: /Save this look|Saved to your looks/ }).click();
     await page.goto("/#/search");

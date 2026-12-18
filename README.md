@@ -14,7 +14,7 @@ phone-width column). SI 535 Vibe Coding final project.
 Secondhand shopping usually means scrolling through flat photos of single garments on a
 hanger, which makes it hard to picture how a piece is actually worn. Meanwhile people already
 share their "outfit of the day" (OOTD) on social media, but the clothes in those photos can't be
-bought. OOTDed joins the two: the outfit photo *is* the storefront. Shoppers discover pieces
+bought. OOTDed joins the two: the outfit photo _is_ the storefront. Shoppers discover pieces
 through real looks, see how they are styled, find what is for sale nearby, save looks and
 pieces into moodboards for an occasion, and message the seller directly; sellers get a simple
 way to resell the clothes they have already photographed. Like a local marketplace, buyer and
@@ -43,7 +43,7 @@ prototype but no longer depends on Figma in any way.
   The built-in demo sellers reply automatically.
 - **Social:** likes with counts and comments on looks.
 - **Navigation:** five tabs at the bottom (**Discover**, **Search**, **Sell** in the centre,
-  **Messages**, **Profile**); **Saved** is the heart in the top-right of the main header.
+  **Messages**, **Profile**); **Saved** is the bookmark in the top-right of the main header.
 - **Saved looks, saved pieces and moodboards:** moodboards are editable collages; add saved
   looks, pieces and your own images, then move, resize, rotate, layer and recolour the
   background; autosaved and identical on every device.
@@ -62,19 +62,19 @@ prototype but no longer depends on Figma in any way.
 
 ## Tech stack
 
-| Area         | Technology                                                         |
-| ------------ | ------------------------------------------------------------------ |
-| UI           | React 19, TypeScript (strict)                                      |
-| Build / dev  | Vite 8                                                             |
-| Styling      | Hand-written CSS in `src/*.css`, with Tailwind CSS v4 available    |
-| Fonts        | DM Sans and Bodoni Moda, self-hosted via `@fontsource-variable`    |
-| Routing      | Small hash router (`src/router.ts`), e.g. `#/outfit/sofia`         |
-| Database     | Supabase (Postgres + row-level security) via `@supabase/supabase-js` |
-| Accounts     | Supabase Auth (email + password), sessions kept in the browser     |
-| State        | React context (`src/store.tsx`); personal data in `localStorage`   |
-| Storage      | Supabase Storage (public `photos` bucket, per-user folders)        |
-| Tests        | Playwright end-to-end tests (`tests/e2e`, `tests/supabase`)        |
-| Hosting      | Netlify (static build, auto-deploys from GitHub)                   |
+| Area        | Technology                                                           |
+| ----------- | -------------------------------------------------------------------- |
+| UI          | React 19, TypeScript (strict)                                        |
+| Build / dev | Vite 8                                                               |
+| Styling     | Hand-written CSS in `src/*.css`, with Tailwind CSS v4 available      |
+| Fonts       | DM Sans and Bodoni Moda, self-hosted via `@fontsource-variable`      |
+| Routing     | Small hash router (`src/router.ts`), e.g. `#/outfit/sofia`           |
+| Database    | Supabase (Postgres + row-level security) via `@supabase/supabase-js` |
+| Accounts    | Supabase Auth (email + password), sessions kept in the browser       |
+| State       | React context (`src/store.tsx`); personal data in `localStorage`     |
+| Storage     | Supabase Storage (public `photos` bucket, per-user folders)          |
+| Tests       | Playwright end-to-end tests (`tests/e2e`, `tests/supabase`)          |
+| Hosting     | Netlify (static build, auto-deploys from GitHub)                     |
 
 ## Prerequisites
 
@@ -186,13 +186,13 @@ real database and real accounts, set up Supabase as described next.
 JavaScript). Set them in `.env.local` for local work and in Netlify's environment variables for
 the deployed site. No other API keys or paid services are needed.
 
-| Variable | Required | What it is |
-| --- | --- | --- |
-| `VITE_SUPABASE_URL` | For the real database | Project URL from **Project Settings → API** |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | For the real database | The **publishable** key (`sb_publishable_...`), public by design |
-| `VITE_DEMO_EMAIL`, `VITE_DEMO_PASSWORD` | No | Shared demo account button on the log-in screen (see below) |
-| `E2E_USER_A_EMAIL`, `E2E_USER_B_EMAIL`, `E2E_PASSWORD` | No | Only for the optional two-account tests; `.env.local` only, never Netlify |
-| `PORT`, `BASE_PATH` | No | Dev-server port; sub-path for the production build |
+| Variable                                               | Required              | What it is                                                                |
+| ------------------------------------------------------ | --------------------- | ------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`                                    | For the real database | Project URL from **Project Settings → API**                               |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`                        | For the real database | The **publishable** key (`sb_publishable_...`), public by design          |
+| `VITE_DEMO_EMAIL`, `VITE_DEMO_PASSWORD`                | No                    | Shared demo account button on the log-in screen (see below)               |
+| `E2E_USER_A_EMAIL`, `E2E_USER_B_EMAIL`, `E2E_PASSWORD` | No                    | Only for the optional two-account tests; `.env.local` only, never Netlify |
+| `PORT`, `BASE_PATH`                                    | No                    | Dev-server port; sub-path for the production build                        |
 
 Leave the two Supabase variables empty to run on the bundled demo data.
 
@@ -230,7 +230,7 @@ is reached.
 - **Sessions** are kept in the browser and refreshed automatically, so you stay logged in across
   reloads until you choose **Profile → Settings → Log out**.
 - **Guests** can browse looks, open products and seller pages, search and filter. **Sell**,
-  **Messages**, **Saved** (header heart), **Profile**, **Message Seller** and the save buttons show
+  **Messages**, **Saved** (header bookmark), **Profile**, **Message Seller** and the save buttons show
   the log-in screen instead, and after logging in you return to where you were.
 - **Profile → Settings** edits the display name, bio and your area (city, state, private ZIP),
   saved to the database with **Save profile**, and your browsing location. Shoppers see your city
@@ -321,15 +321,15 @@ pnpm db:seed:generate
 
 ## Scripts
 
-| Command          | What it does                                                         |
-| ---------------- | -------------------------------------------------------------------- |
-| `pnpm dev`       | Start the Vite dev server on port 5173                               |
-| `pnpm build`     | Type-check, then build the production site into `dist/`              |
-| `pnpm preview`   | Serve the production build from `dist/` on port 4173                 |
-| `pnpm typecheck` | Run the TypeScript compiler without emitting files                   |
-| `pnpm test`      | Build the app and run the Playwright end-to-end tests                |
-| `pnpm db:seed:generate` | Regenerate `supabase/seed.sql` from `src/data.ts`             |
-| `pnpm format`    | Format the code with oxfmt                                           |
+| Command                 | What it does                                            |
+| ----------------------- | ------------------------------------------------------- |
+| `pnpm dev`              | Start the Vite dev server on port 5173                  |
+| `pnpm build`            | Type-check, then build the production site into `dist/` |
+| `pnpm preview`          | Serve the production build from `dist/` on port 4173    |
+| `pnpm typecheck`        | Run the TypeScript compiler without emitting files      |
+| `pnpm test`             | Build the app and run the Playwright end-to-end tests   |
+| `pnpm db:seed:generate` | Regenerate `supabase/seed.sql` from `src/data.ts`       |
+| `pnpm format`           | Format the code with oxfmt                              |
 
 ## Running the tests
 
@@ -451,28 +451,28 @@ The local-marketplace features (Dec 2026) are covered by the bundled Playwright 
 running the SQL migration against a local Postgres (PGlite) with two test users; they still need
 a live check once `20261218000000_local_marketplace.sql` has been run on the Supabase project.
 
-| Feature | Status |
-| --- | --- |
-| **MVP:** sign-up, log-in, log-out, staying logged in across reloads | Verified live |
-| **MVP:** profile editing (name, bio, city/state), profile photo upload | Verified live |
-| **MVP:** listings with photos, price, size, condition, description | Verified live (6-step Sell flow; outfit and piece photos in Storage) |
-| Listing asking price, negotiable, approximate city, local pickup / shipping | Tested (bundled tests, local Postgres) |
-| Location: city/ZIP or current location, radius, Nearby feed, distance filter and sort, distance on listings | Tested (bundled tests) |
-| Private messages: item preview, safety notice, quick messages, inbox with unread counts, demo replies | Tested (bundled tests, local Postgres) |
-| Block and report users | Tested (bundled tests, local Postgres) |
-| Seller pages with Message, Block and Report | Tested (bundled tests) |
-| **MVP:** outfit sharing with linked listings | Verified live (look → its pieces → product page; share link) |
-| **MVP:** discovery, search, filtering | Verified live (search runs in the browser over the loaded catalog) |
-| **MVP:** saved looks, pieces and moodboards, on another device | Verified live |
-| Moodboard collages: create, add looks, pieces and your images; move, resize, rotate, layer, background; autosave across devices | Verified live (phone and desktop) |
-| **MVP:** seller status (Available / Pending / Sold), seen by a guest | Verified live as Available / Reserved / Sold; renamed Pending |
-| Likes and like counts on looks | Verified live |
-| Comments on looks (post, persist, delete your own) | Verified live |
-| Personalized For You recommendations | Verified live (style preference → matching looks first) |
-| Editing a listing (details, price, photos) and removing it | Verified live |
-| Cart, checkout, payments, commissions, shipping labels, buyer protection | **Removed**: OOTDed only connects buyers and sellers |
-| "AI" piece detection when selling | **Simulated**: preset tag positions + colour sampling |
-| Mobile app experience | Phone layout on every screen; installable (Add to Home Screen) |
+| Feature                                                                                                                         | Status                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **MVP:** sign-up, log-in, log-out, staying logged in across reloads                                                             | Verified live                                                        |
+| **MVP:** profile editing (name, bio, city/state), profile photo upload                                                          | Verified live                                                        |
+| **MVP:** listings with photos, price, size, condition, description                                                              | Verified live (6-step Sell flow; outfit and piece photos in Storage) |
+| Listing asking price, negotiable, approximate city, local pickup / shipping                                                     | Tested (bundled tests, local Postgres)                               |
+| Location: city/ZIP or current location, radius, Nearby feed, distance filter and sort, distance on listings                     | Tested (bundled tests)                                               |
+| Private messages: item preview, safety notice, quick messages, inbox with unread counts, demo replies                           | Tested (bundled tests, local Postgres)                               |
+| Block and report users                                                                                                          | Tested (bundled tests, local Postgres)                               |
+| Seller pages with Message, Block and Report                                                                                     | Tested (bundled tests)                                               |
+| **MVP:** outfit sharing with linked listings                                                                                    | Verified live (look → its pieces → product page; share link)         |
+| **MVP:** discovery, search, filtering                                                                                           | Verified live (search runs in the browser over the loaded catalog)   |
+| **MVP:** saved looks, pieces and moodboards, on another device                                                                  | Verified live                                                        |
+| Moodboard collages: create, add looks, pieces and your images; move, resize, rotate, layer, background; autosave across devices | Verified live (phone and desktop)                                    |
+| **MVP:** seller status (Available / Pending / Sold), seen by a guest                                                            | Verified live as Available / Reserved / Sold; renamed Pending        |
+| Likes and like counts on looks                                                                                                  | Verified live                                                        |
+| Comments on looks (post, persist, delete your own)                                                                              | Verified live                                                        |
+| Personalized For You recommendations                                                                                            | Verified live (style preference → matching looks first)              |
+| Editing a listing (details, price, photos) and removing it                                                                      | Verified live                                                        |
+| Cart, checkout, payments, commissions, shipping labels, buyer protection                                                        | **Removed**: OOTDed only connects buyers and sellers                 |
+| "AI" piece detection when selling                                                                                               | **Simulated**: preset tag positions + colour sampling                |
+| Mobile app experience                                                                                                           | Phone layout on every screen; installable (Add to Home Screen)       |
 
 Use **Profile → Settings → Reset prototype data** to clear what is stored in your browser.
 

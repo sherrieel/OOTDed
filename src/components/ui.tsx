@@ -8,6 +8,22 @@ import { useStore } from "../store";
 const ASSET = `${import.meta.env.BASE_URL}assets`;
 
 export const Icon = {
+  /** Saved / bookmark: the same shape as the save buttons on looks. */
+  Bookmark: ({ filled = false, size = 20 }: { filled?: boolean; size?: number }) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M6 3H18V21L12 17L6 21V3Z" />
+    </svg>
+  ),
   Heart: ({ filled = false, size = 20 }: { filled?: boolean; size?: number }) => (
     <svg
       width={size}
@@ -198,7 +214,7 @@ export function ItemCrop({
   );
 }
 
-/** Saved looks, pieces and moodboards: the heart in the top-right of the main header. */
+/** Saved looks, pieces and moodboards: the bookmark in the top-right of the main header. */
 function SavedLink() {
   // Pages re-render on every route change, so reading the hash here stays current.
   const here = /^#\/saved(\/|$)/.test(window.location.hash);
@@ -209,7 +225,7 @@ function SavedLink() {
       aria-label="Saved"
       aria-current={here ? "page" : undefined}
     >
-      <Icon.Heart size={24} />
+      <Icon.Bookmark size={24} />
     </a>
   );
 }

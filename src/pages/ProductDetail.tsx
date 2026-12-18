@@ -161,7 +161,7 @@ export function ProductDetail({ id }: { id: string }) {
                 aria-pressed={saved}
                 onClick={() => toggleItem(item.id)}
               >
-                <Icon.Heart filled={saved} size={18} />
+                <Icon.Bookmark filled={saved} size={18} />
                 {saved ? "Saved" : "Save"}
               </button>
             </div>
