@@ -16,6 +16,7 @@ import {
 import { Header, Icon, StatusBadge } from "../components/ui";
 import { useDialog } from "../components/useDialog";
 import { NotFound } from "./OutfitDetail";
+import { useStore } from "../store";
 
 export function Messages({ id }: { id?: string }) {
   return id ? <Chat id={id} /> : <Inbox />;
@@ -137,6 +138,7 @@ function Inbox() {
 
 function Chat({ id }: { id: string }) {
   const m = useMessaging();
+  const { listings } = useStore();
   const convo = m.conversation(id);
   const { messages, error } = useThread(id);
   const [text, setText] = useState("");
@@ -159,6 +161,8 @@ function Chat({ id }: { id: string }) {
   }
   const other = convo.other;
   const item = livePreview(convo.item);
+  // The piece's area describes the other person only when they are its seller.
+  const theirArea = item && !listings.some((o) => o.id === item.outfitId) ? item.area : undefined;
   const blocked = convo.blockedByMe || convo.blockedMe;
 
   async function send(body: string) {
@@ -196,7 +200,7 @@ function Chat({ id }: { id: string }) {
             <strong>{other.displayName}</strong>
             <span className="item-meta">
               {[
-                other.location || item?.area,
+                other.location || theirArea,
                 other.isDemo ? "Demo seller (replies automatically)" : "",
               ]
                 .filter(Boolean)
